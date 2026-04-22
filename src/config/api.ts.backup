@@ -1,0 +1,28 @@
+import { RUNTIME_ENV } from "./runtime-env";
+
+const trimTrailingSlash = (value: string) => value.replace(/\/+$/, "");
+
+const processEnv =
+  typeof process !== "undefined" && process.env
+    ? process.env
+    : {};
+
+const envBaseUrl =
+  processEnv.API_BASE_URL ||
+  processEnv.EXPO_PUBLIC_API_URL ||
+  processEnv.API_URL ||
+  processEnv.REACT_APP_API_URL ||
+  RUNTIME_ENV.EXPO_PUBLIC_API_URL ||
+  RUNTIME_ENV.API_URL;
+
+const BASE_URL = trimTrailingSlash(envBaseUrl || "http://localhost:5000/api");
+
+if (!envBaseUrl) {
+  console.warn(
+    "API URL is not set. Falling back to http://localhost:5000/api"
+  );
+}
+
+console.log("FINAL API URL:", BASE_URL);
+
+export default BASE_URL;

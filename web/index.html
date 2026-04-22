@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+
+  <!-- IMPORTANT FOR MOBILE + WEB -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>BBS Web</title>
+
+  <style>
+    /* RESET */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* FULL HEIGHT BASE */
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+    }
+
+    /* ALLOW SCROLL (DO NOT BLOCK IT) */
+    body {
+      overflow: auto;
+      font-family: sans-serif;
+      background-color: #f5f7fb;
+    }
+
+    /* ROOT FLEX CONTAINER */
+    #root {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+  </style>
+
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+export const DASHBOARD_COLUMNS = [
+  { key: "restaurant_name", label: "Restaurant Name" },
+  { key: "client_name", label: "Client Name" },
+  { key: "city", label: "City" },
+  { key: "phone", label: "Phone No." },
+  { key: "email", label: "Email Address" },
+  { key: "outlets", label: "No. of Outlets" },
+  { key: "payment_status", label: "Payment Status" },
+  { key: "status", label: "Status" },
+  { key: "onboarding_date", label: "Date of Onboarding" },
+  { key: "last_paid", label: "Last Paid Date" },
+  { key: "next_renewal", label: "Next Renewal Date" },
+  { key: "go_live", label: "Go-Live Date" },
+  { key: "subscription_plan", label: "Subscription Plan" },
+];
