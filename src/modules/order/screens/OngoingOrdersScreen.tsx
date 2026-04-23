@@ -15,6 +15,7 @@ import { COLORS } from '../../../theme/colors';
 import { fetchOngoingOrders, closeOrder, markOrderAsPaid, cancelOrder, OngoingOrder } from '../services/orderService';
 import { emitToast } from '../../../utils/toast';
 import PaymentModal from '../components/PaymentModal';
+import { useAuth } from '../../../context/AuthContext';
 
 type FilterType = 'all' | 'dine-in' | 'takeaway' | 'delivery';
 
@@ -29,6 +30,7 @@ export default function OngoingOrdersScreen({
   onEditOrder,
   initialFilter,
 }: Readonly<OngoingOrdersScreenProps>) {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<OngoingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterType>(initialFilter || 'all');
@@ -101,6 +103,7 @@ export default function OngoingOrdersScreen({
       await cancelOrder(cancelTarget.order_id, {
         password: cancelPassword.trim(),
         reason: cancelReason.trim(),
+        deleted_by: user?.name ?? user?.full_name ?? user?.username ?? null,
       });
       emitToast('Order cancelled successfully', 'success', 2500, 'Order Cancelled');
       setOrders(prev => prev.filter(o => o.order_id !== cancelTarget.order_id));
@@ -325,13 +328,8 @@ export default function OngoingOrdersScreen({
             onPress={() => setFilter(tab.key)}
           >
             <Text style={[styles.filterText, filter === tab.key && styles.filterTextActive]}>
-              {tab.label}
+              {tab.label} ({tab.count})
             </Text>
-            <View style={[styles.filterCount, filter === tab.key && styles.filterCountActive]}>
-              <Text style={[styles.filterCountText, filter === tab.key && styles.filterCountTextActive]}>
-                {tab.count}
-              </Text>
-            </View>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -534,16 +532,15 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   filterTab: {
-    flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 5,
   },
   filterTabActive: {
     backgroundColor: COLORS.primary,
@@ -555,23 +552,6 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   filterTextActive: {
-    color: COLORS.textOnPrimary,
-  },
-  filterCount: {
-    backgroundColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  filterCountActive: {
-    backgroundColor: COLORS.overlayLight,
-  },
-  filterCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  filterCountTextActive: {
     color: COLORS.textOnPrimary,
   },
   card: {

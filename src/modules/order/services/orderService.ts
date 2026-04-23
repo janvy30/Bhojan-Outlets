@@ -143,7 +143,7 @@ export async function fetchCompletedOrders(): Promise<OngoingOrder[]> {
 
 export async function cancelOrder(
   orderId: number,
-  payload: { password?: string; reason?: string },
+  payload: { password?: string; reason?: string; deleted_by?: string | null },
 ): Promise<void> {
   const res = await fetch(`${API}/orders/${orderId}`, {
     method: 'DELETE',

@@ -184,13 +184,8 @@ export default function CompletedOrdersScreen({
             onPress={() => setFilter(tab.key)}
           >
             <Text style={[styles.filterText, filter === tab.key && styles.filterTextActive]}>
-              {tab.label}
+              {tab.label} ({tab.count})
             </Text>
-            <View style={[styles.filterCount, filter === tab.key && styles.filterCountActive]}>
-              <Text style={[styles.filterCountText, filter === tab.key && styles.filterCountTextActive]}>
-                {tab.count}
-              </Text>
-            </View>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -248,16 +243,15 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   filterTab: {
-    flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 5,
   },
   filterTabActive: {
     backgroundColor: '#2E7D32',
@@ -269,23 +263,6 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   filterTextActive: {
-    color: '#FFFFFF',
-  },
-  filterCount: {
-    backgroundColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  filterCountActive: {
-    backgroundColor: 'rgba(255,255,255,0.25)',
-  },
-  filterCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  filterCountTextActive: {
     color: '#FFFFFF',
   },
   card: {

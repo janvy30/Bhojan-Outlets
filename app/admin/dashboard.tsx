@@ -1,341 +1,457 @@
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  Animated,
+  Platform,
   Pressable,
-  useWindowDimensions,
-  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import React, { memo, useCallback, useEffect, useState } from "react";
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useState, useCallback, useRef, useEffect } from "react";
-import { useRouter, useFocusEffect } from "../../src/navigation";
-import Svg, { Path } from "react-native-svg";
-import BASE_URL from "../../src/config/api";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Home } from "lucide-react-native";
+import DashboardHeader from "../../src/screens/admin/DashboardHeader";
+import StatCard from "../../src/components/dashboard/StatCard";
+import ClientTable from "../../src/components/dashboard/ClientTable";
+import ColumnSelectorModal from "../../src/components/dashboard/ColumnSelectorModal";
+import { DashboardProvider } from "../../src/context/DashboardContext";
+import { useDashboard } from "../../src/hooks/useDashboard";
+import { useClients } from "../../src/hooks/useClients";
 
-import ProfileDropdown from "@/components/common/ProfileDropdown";
-import OrderModule from "@/modules/order/OrderModule";
-import MenuModule from "@/modules/menu/MenuModule";
-import { useAuth } from "@/context/AuthContext";
 
-export default function AdminDashboard() {
-  const router = useRouter();
 
-  const [permissions, setPermissions] = useState<any>({});
-  const [menu, setMenu] = useState<string[]>([]);
-  const [activeScreen, setActiveScreen] = useState("Overview");
-  const [restaurantName, setRestaurantName] = useState("");
-  const [roleName, setRoleName] = useState("");
-  const [username, setUsername] = useState("");
-  const [showOrderModal, setShowOrderModal] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-
-  const { width } = useWindowDimensions();
-  const isMobile = width < 768;
-
-  const SIDEBAR_WIDTH = 240;
-
-  const [isSidebarOpen, setIsSidebarOpen] = useState(!isMobile);
-
-  const translateX = useRef(
-    new Animated.Value(isMobile ? -SIDEBAR_WIDTH : 0)
-  ).current;
-
-  const contentMargin = useRef(
-    new Animated.Value(isMobile ? 0 : SIDEBAR_WIDTH)
-  ).current;
+const WebAdminDashboard = memo(({ navigation }: any) => {
+  const { data, loading, error } = useDashboard();
+  const [columnModalOpen, setColumnModalOpen] = useState(false);
+  const { data: clients, loading: clientsLoading, error: clientsError } = useClients();
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateX, {
-        toValue: isSidebarOpen ? 0 : -SIDEBAR_WIDTH,
-        duration: 300,
-        useNativeDriver: false,
-      }),
-      Animated.timing(contentMargin, {
-        toValue: isMobile ? 0 : isSidebarOpen ? SIDEBAR_WIDTH : 0,
-        duration: 300,
-        useNativeDriver: false,
-      }),
-    ]).start();
-  }, [isSidebarOpen, isMobile]);
+    console.log("[COMPONENT_RENDER] WebAdminDashboard mount");
+    return () => {
+      console.log("[COMPONENT_RENDER] WebAdminDashboard unmount");
+    };
+  }, []);
 
-  const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
+  const handleAddClient = useCallback(() => {
+    navigation.navigate("ClientOnboarding");
+  }, [navigation]);
 
-  const { logout } = useAuth();
+  const handleViewClient = useCallback(
+    (clientId: string | null) => {
+      if (!clientId) {
+        return;
+      }
 
-  const handleModalLogout = async () => {
-    setShowProfileMenu(false);
-    setShowOrderModal(false);
-    await logout();
-    router.replace("Login");
-  };
-
-  const loadPermissions = async () => {
-    try {
-      const token = await AsyncStorage.getItem("accessToken");
-      if (!token) return;
-
-      const res = await fetch(`${BASE_URL}/permissions/my`, {
-        headers: { Authorization: `Bearer ${token}` },
+      navigation.navigate("ClientOnboarding", {
+        mode: "view",
+        clientId,
       });
-
-      const json = await res.json();
-      const data = json.data || {};
-      const dynamicModules = Object.keys(data);
-      const finalMenu = ["Overview", "Menu Management", ...dynamicModules];
-
-      setPermissions(data);
-      setMenu([...new Set(finalMenu)] as string[]);
-    } catch (err) {
-      console.log("LOAD ERROR:", err);
-    }
-  };
-
-  const loadHeader = async () => {
-    try {
-      const user = await AsyncStorage.getItem("user");
-      const parsed = user ? JSON.parse(user) : null;
-      setUsername(parsed?.username || parsed?.name || "User");
-      setRestaurantName(parsed?.restaurant_name || "Restaurant");
-      setRoleName(parsed?.role || "Role");
-    } catch (err) {
-      console.log("Header load error:", err);
-    }
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      loadPermissions();
-      loadHeader();
-    }, [])
+    },
+    [navigation]
   );
 
+  console.log("[COMPONENT_RENDER] WebAdminDashboard render", {
+    loading,
+    clientsLoading,
+    totalClients: data?.totalClients ?? null,
+    clientCount: clients.length,
+  });
+
+  if (loading || clientsLoading) {
+    return (
+      <View style={styles.loadingWrap}>
+        <Text style={styles.loadingText}>Loading dashboard...</Text>
+      </View>
+    );
+  }
+
+  if (error || clientsError) {
+    return (
+      <View style={styles.loadingWrap}>
+        <Text style={styles.errorTitle}>Unable to load dashboard</Text>
+        <Text style={styles.errorText}>{error || clientsError}</Text>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1 }}>
+    <>
+    <ScrollView
+      style={styles.webScroll}
+      contentContainerStyle={styles.webScrollContent}
+      showsVerticalScrollIndicator
+    >
+      <View style={styles.webSurface}>
+        <View style={styles.webHeader}>
+          <View>
+            {/* <Text style={styles.webEyebrow}>Super Admin</Text> */}
+            <Text style={styles.webTitle}>Dashboard</Text>
+            <Text style={styles.webIntro}>
+              Overview of clients, payments, and onboarding progress.
+            </Text>
+          </View>
 
-      {/* SIDEBAR */}
-      <Animated.View
-        style={{
-          position: "absolute",
-          left: 0, top: 0, bottom: 0,
-          zIndex: 200,
-          width: SIDEBAR_WIDTH,
-          backgroundColor: "#081f45",
-          paddingTop: 60,
-          paddingHorizontal: 20,
-          transform: [{ translateX }],
-        }}
-      >
-        <Text style={{ color: "white", fontSize: 22, fontWeight: "bold", marginBottom: 30 }}>
-          Admin Panel
-        </Text>
-
-        {menu.map((item) => (
-          <TouchableOpacity
-            key={item}
-            onPress={() => {
-              if (item === "Order Management") {
-                setShowOrderModal(true);
-              } else {
-                setActiveScreen(item);
-              }
-              if (isMobile) setIsSidebarOpen(false);
-            }}
-            style={{
-              paddingVertical: 14,
-              paddingHorizontal: 10,
-              borderRadius: 10,
-              backgroundColor: activeScreen === item ? "#2f55ff" : "transparent",
-              marginBottom: 10,
-            }}
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Pressable
+            style={styles.secondaryBtn}
+            onPress={() => setColumnModalOpen(true)}
           >
-            <Text style={{ color: "white", fontSize: 16 }}>{item}</Text>
-          </TouchableOpacity>
-        ))}
-      </Animated.View>
+            <Text style={styles.secondaryBtnText}>Customize Columns</Text>
+          </Pressable>
 
-      {/* SIDEBAR OVERLAY */}
-      {isMobile && isSidebarOpen && (
-        <Pressable
-          onPress={toggleSidebar}
-          style={{
-            position: "absolute",
-            top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.4)",
-            zIndex: 100,
-          }}
+          <Pressable style={styles.addClientBtn} onPress={handleAddClient}>
+            <Text style={styles.addClientText}> Add New Client</Text>
+          </Pressable>
+        </View>
+        </View>
+
+        <View style={styles.grid}>
+          <StatCard
+            title="Total Clients"
+            value={data?.totalClients || 0}
+            subtitle={`${data?.activeClients || 0} Active`}
+            highlight="success"
+          />
+          <StatCard
+            title="Payment Overdue"
+            value={data?.overduePayments || 0}
+            subtitle="Requires attention"
+            highlight="danger"
+          />
+          <StatCard
+            title="Total Outlets"
+            value={data?.totalOutlets || 0}
+            subtitle="Across all clients"
+          />
+          <StatCard
+            title="Paid This Month"
+            value={data?.paidThisMonth || 0}
+            subtitle={`${data?.dueThisMonth || 0} Due`}
+            highlight="success"
+          />
+        </View>
+
+        <View style={styles.clientsPanel}>
+          <Text style={styles.panelTitle}>All Clients</Text>
+          <Text style={styles.panelSubtitle}>
+            View and manage all onboarded clients.
+          </Text>
+
+           {clients.length === 0 ? (
+              <View style={styles.emptyPanel}>
+                <Text style={styles.emptyPanelTitle}>No clients found</Text>
+                <Text style={styles.emptyPanelText}>
+                  The dashboard is working, but there are no client rows to show yet.
+                </Text>
+              </View>
+            ) : (
+              <ClientTable
+                data={clients}
+                onInfoPress={(row) => {
+                  navigation.navigate("ClientOnboarding", {
+                    mode: "view",
+                    clientId: row.client_id,
+                  });
+                }}
+              />
+            )}
+        </View>
+      </View>
+    </ScrollView>
+        <ColumnSelectorModal
+      visible={columnModalOpen}
+      onClose={() => setColumnModalOpen(false)}
+    />
+  </>
+  );
+});
+
+const NativeDashboardContent = memo(({ navigation }: any) => {
+  const { data, loading, error } = useDashboard();
+  const [columnModalOpen, setColumnModalOpen] = useState(false);
+  const { data: clients, loading: clientsLoading, error: clientsError } = useClients();
+
+  useEffect(() => {
+    console.log("[COMPONENT_RENDER] NativeDashboardContent mount");
+    return () => {
+      console.log("[COMPONENT_RENDER] NativeDashboardContent unmount");
+    };
+  }, []);
+
+  const handleInfoPress = useCallback(
+    (row: any) => {
+      navigation.navigate("ClientOnboarding", {
+        mode: "view",
+        clientId: row.client_id,
+      });
+    },
+    [navigation]
+  );
+
+  const openColumnModal = useCallback(() => {
+    setColumnModalOpen(true);
+  }, []);
+
+  const closeColumnModal = useCallback(() => {
+    setColumnModalOpen(false);
+  }, []);
+
+  console.log("[COMPONENT_RENDER] NativeDashboardContent render", {
+    loading,
+    clientsLoading,
+    totalClients: data?.totalClients ?? null,
+    clientCount: clients.length,
+    columnModalOpen,
+  });
+
+  if (loading || clientsLoading) {
+    return (
+      <View style={styles.loadingWrap}>
+        <Text style={styles.loadingText}>Loading dashboard...</Text>
+      </View>
+    );
+  }
+
+  if (error || clientsError) {
+    return (
+      <View style={styles.loadingWrap}>
+        <Text style={styles.errorTitle}>Unable to load dashboard</Text>
+        <Text style={styles.errorText}>{error || clientsError}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <DashboardHeader navigation={navigation} onCustomize={openColumnModal} />
+
+      <View style={styles.grid}>
+        <StatCard
+          title="Total Clients"
+          value={data?.totalClients || 0}
+          subtitle={`${data?.activeClients || 0} Active`}
+          highlight="success"
         />
-      )}
+        <StatCard
+          title="Payment Overdue"
+          value={data?.overduePayments || 0}
+          subtitle="Requires attention"
+          highlight="danger"
+        />
+        <StatCard
+          title="Total Outlets"
+          value={data?.totalOutlets || 0}
+          subtitle="Across all clients"
+        />
+        <StatCard
+          title="Paid This Month"
+          value={data?.paidThisMonth || 0}
+          subtitle={`${data?.dueThisMonth || 0} Due`}
+          highlight="success"
+        />
+      </View>
 
-      {/* MAIN CONTENT */}
-      <Animated.View style={{ flex: 1, marginLeft: contentMargin }}>
+      <ClientTable data={clients} onInfoPress={handleInfoPress} />
 
-        {/* HEADER */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: 20,
-            backgroundColor: "#fff",
-            borderBottomWidth: 1,
-            borderColor: "#eee",
-            zIndex: 500,
-            elevation: 20,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <TouchableOpacity
-              onPress={toggleSidebar}
-              style={{ marginRight: 12, backgroundColor: "#f3f4f6", padding: 8, borderRadius: 8 }}
-            >
-              <Svg width={24} height={24} viewBox="0 0 24 24">
-                <Path d="M3 6h18M3 12h18M3 18h18" stroke="#111" strokeWidth="2" strokeLinecap="round" />
-              </Svg>
-            </TouchableOpacity>
-            <Text style={{ fontSize: 20, fontWeight: "700" }}>{restaurantName} - {roleName}</Text>
-          </View>
-
-          <View style={{ position: "relative", zIndex: 9999, elevation: 9999 }}>
-            <ProfileDropdown />
-          </View>
-        </View>
-
-        {/* CONTENT */}
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 24, fontWeight: "700", margin: 20 }}>{activeScreen}</Text>
-          {activeScreen === "Menu Management" ? (
-            <MenuModule />
-          ) : (
-            <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-              <Text style={{ fontSize: 18, color: "#666" }}>{activeScreen} Screen</Text>
-            </View>
-          )}
-        </View>
-      </Animated.View>
-
-      {/* ORDER MANAGEMENT — full-screen modal */}
-      <Modal
-        visible={showOrderModal}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setShowOrderModal(false)}
-      >
-        <SafeAreaProvider>
-          <View style={{ flex: 1 }}>
-            <ModalHeaderStrip
-              restaurantName={restaurantName}
-              username={username}
-              roleName={roleName}
-              showProfileMenu={showProfileMenu}
-              setShowProfileMenu={setShowProfileMenu}
-              onHome={() => { setShowOrderModal(false); setShowProfileMenu(false); }}
-              onProfile={() => { setShowProfileMenu(false); router.push("Profile"); }}
-              onSettings={() => { setShowProfileMenu(false); router.push("Settings"); }}
-              onLogout={handleModalLogout}
-            />
-            <View style={{ flex: 1 }}>
-              <OrderModule />
-            </View>
-          </View>
-        </SafeAreaProvider>
-      </Modal>
-
+      <ColumnSelectorModal visible={columnModalOpen} onClose={closeColumnModal} />
     </View>
+  );
+});
+
+function AdminDashboard({ navigation }: any) {
+  useEffect(() => {
+    console.log("[COMPONENT_RENDER] AdminDashboard mount", {
+      platform: Platform.OS,
+    });
+
+    return () => {
+      console.log("[COMPONENT_RENDER] AdminDashboard unmount", {
+        platform: Platform.OS,
+      });
+    };
+  }, []);
+
+  console.log("[COMPONENT_RENDER] AdminDashboard render", {
+    platform: Platform.OS,
+  });
+
+  if (Platform.OS === "web") {
+  return (
+    <DashboardProvider>
+      <WebAdminDashboard navigation={navigation} />
+    </DashboardProvider>
   );
 }
 
-/* MODAL HEADER STRIP — reads safe-area insets so it never overlaps the status bar */
-const ModalHeaderStrip = ({
-  restaurantName, username, roleName,
-  showProfileMenu, setShowProfileMenu,
-  onHome, onProfile, onSettings, onLogout,
-}: any) => {
-  const insets = useSafeAreaInsets();
   return (
-    <View style={{
-      paddingTop: insets.top,
-      paddingBottom: 12,
-      paddingHorizontal: 16,
-      backgroundColor: "#081f45",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    }}>
-      <TouchableOpacity
-        onPress={onHome}
-        activeOpacity={0.8}
-        style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, marginRight: 12 }}
-      >
-        <Home size={20} color="#fff" />
-        <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }} numberOfLines={1}>
-          {restaurantName}
-        </Text>
-      </TouchableOpacity>
-
-      <View style={{ position: "relative", zIndex: 9999, elevation: 9999 }}>
-        <Pressable
-          onPress={() => setShowProfileMenu((prev: boolean) => !prev)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-        >
-          <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "500" }}>
-            {username}
-          </Text>
-          <View style={{
-            width: 32, height: 32, borderRadius: 16,
-            backgroundColor: "#2f55ff",
-            justifyContent: "center", alignItems: "center",
-          }}>
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>
-              {username?.charAt(0)?.toUpperCase() || "U"}
-            </Text>
-          </View>
-        </Pressable>
-
-        {showProfileMenu && (
-          <>
-            <Pressable
-              onPress={() => setShowProfileMenu(false)}
-              style={{ position: "absolute", top: -999, left: -999, right: -999, bottom: -999, zIndex: 9998 }}
-            />
-            <View style={{
-              position: "absolute", top: 40, right: 0,
-              width: 200, backgroundColor: "#fff",
-              borderRadius: 12, zIndex: 99999, elevation: 25,
-              paddingVertical: 8,
-              borderWidth: 1, borderColor: "#F3F4F6",
-              shadowColor: "#000", shadowOpacity: 0.15,
-              shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
-            }}>
-              <View style={{
-                paddingHorizontal: 16, paddingVertical: 12,
-                borderBottomWidth: 1, borderBottomColor: "#F3F4F6",
-              }}>
-                <Text style={{ fontWeight: "700", fontSize: 14, color: "#111827" }} numberOfLines={1}>
-                  {username}
-                </Text>
-                <Text style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>
-                  {roleName?.toUpperCase()}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={onProfile} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-                <Text style={{ fontSize: 14, color: "#374151" }}>My Profile</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onSettings} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-                <Text style={{ fontSize: 14, color: "#374151" }}>Settings</Text>
-              </TouchableOpacity>
-              <View style={{ height: 1, backgroundColor: "#F3F4F6", marginVertical: 4 }} />
-              <TouchableOpacity onPress={onLogout} style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-                <Text style={{ color: "#EF4444", fontWeight: "600", fontSize: 14 }}>Logout</Text>
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
-      </View>
-    </View>
+    <DashboardProvider>
+      <NativeDashboardContent navigation={navigation} />
+    </DashboardProvider>
   );
-};
+}
+
+export default memo(AdminDashboard);
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 320,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: "#475569",
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#b91c1c",
+  },
+  errorText: {
+    marginTop: 8,
+    color: "#7f1d1d",
+    textAlign: "center",
+  },
+  webScroll: {
+    flex: 1,
+  },
+  webScrollContent: {
+    paddingBottom: 24,
+  },
+  webSurface: {
+    width: "100%" as any,
+    padding: 24,
+    borderRadius: 20,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#dbe4f0",
+    shadowColor: "#0f172a",
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  webHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 24,
+    gap: 16,
+  },
+  webEyebrow: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: "#2563eb",
+  },
+  webTitle: {
+    marginTop: 8,
+    fontSize: 32,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  webIntro: {
+    marginTop: 8,
+    fontSize: 14,
+    color: "#64748b",
+  },
+  addClientBtn: {
+    backgroundColor: "#2563EB",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  addClientText: {
+    color: "#fff",
+    fontWeight: "600",
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginBottom: 24,
+  },
+  clientsPanel: {
+    backgroundColor: "#f8fafc",
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+  },
+  panelTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  panelSubtitle: {
+    marginTop: 4,
+    marginBottom: 16,
+    color: "#64748b",
+    fontSize: 13,
+  },
+  emptyPanel: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "#cbd5e1",
+    backgroundColor: "#ffffff",
+    padding: 20,
+  },
+  emptyPanelTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  emptyPanelText: {
+    marginTop: 6,
+    fontSize: 14,
+    color: "#64748b",
+  },
+  clientRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#e2e8f0",
+    gap: 16,
+  },
+  clientMeta: {
+    flex: 1,
+  },
+  clientName: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#0f172a",
+  },
+  clientDetail: {
+    marginTop: 4,
+    color: "#64748b",
+    fontSize: 13,
+  },
+  viewBtn: {
+    backgroundColor: "#eff6ff",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  viewBtnText: {
+    color: "#2563EB",
+    fontWeight: "600",
+  },
+  secondaryBtn: {
+  backgroundColor: "#f1f5f9",
+  paddingHorizontal: 14,
+  paddingVertical: 10,
+  borderRadius: 10,
+  borderWidth: 1,
+  borderColor: "#e2e8f0",
+},
+
+secondaryBtnText: {
+  color: "#0f172a",
+  fontWeight: "600",
+},
+});

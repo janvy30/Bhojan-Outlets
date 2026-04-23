@@ -30,6 +30,7 @@ import { emitToast } from '../../../utils/toast';
 import { getOrderStatusDisplay } from '../../../utils/orderStatus';
 import { markOrderAsPaid, lookupCustomerByMobile, cancelOrder } from '../services/orderService';
 import BASE_URL from '../../../config/api';
+import { useAuth } from '../../../context/AuthContext';
 
 interface CustomerInfo {
   name: string;
@@ -103,6 +104,7 @@ const toCartMenuItem = (itemId: string, name: string, price: number, menuItems: 
 export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables, onCancelOrder, tableNumber, tableName = 'Table 5', tableSection, orderType, existingOrder }: Readonly<OrderScreenProps>) {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const isWide = screenWidth >= 768;
+  const { user } = useAuth();
 
   // State Management:
   //const [cart, setCart] = useState<CartItem[]>([]); // Items added to cart
@@ -301,7 +303,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
         name: m.name,
         price: Number(m.price),
         category: m.category_name,
-        type: normalizeType(m.type),
+        type: normalizeType(m.veg_type),
         image: m.image_uris?.[0] || m.image || '',
         addOns: m.add_ons?.map(a => ({ id: String(a.id), name: a.name, price: a.price })) || [],
       }));
@@ -461,6 +463,8 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
 
       const payload = isAppend
         ? {
+            captain_id: user?.id ?? null,
+            captain_name: user?.name ?? user?.full_name ?? user?.username ?? null,
             items: newItems.map(c => ({
               item_id: c.item.id,
               quantity: c.qty,
@@ -472,8 +476,8 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
         : {
             client_id: "550e8400-e29b-41d4-a716-446655440000",
             outlet_id: "650e8400-e29b-41d4-a716-446655440001",
-            captain_id: 1,
-            captain_name: "Test Captain",
+            captain_id: user?.id ?? null,
+            captain_name: user?.name ?? user?.full_name ?? user?.username ?? null,
             order_type: effectiveOrderType,
             order_sub_type: effectiveOrderType === 'dine-in' ? (orderSubType || null) : null,
             total_amount: total,
@@ -577,6 +581,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
       await cancelOrder(existingOrderId, {
         password: cancelPassword.trim(),
         reason: cancelReason.trim(),
+        deleted_by: user?.name ?? user?.full_name ?? user?.username ?? null,
       });
       setShowCancelOrderModal(false);
       onCancelOrder?.();

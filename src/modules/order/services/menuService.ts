@@ -8,7 +8,7 @@ export interface ApiMenuItem {
   price: number;
   category_id: number;
   category_name: string;
-  type: string;
+  veg_type: string;
   image?: string;
   image_uris?: string[];
   is_available: boolean;
