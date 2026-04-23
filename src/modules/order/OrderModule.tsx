@@ -98,6 +98,7 @@ const OrderModule: React.FC = () => {
                 setScreen(orderType === 'dine-in' ? 'tables' : 'home');
               }
             }}
+            onGoToTables={() => setScreen('tables')}
             tableNumber={selectedOrder?.table_id || table?.id || null}
             tableName={resolvedTableName}
             orderType={
