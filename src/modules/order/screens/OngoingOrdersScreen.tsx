@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   View,
   Text,
   FlatList,
@@ -10,9 +11,11 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import { ChevronLeft, Clock } from 'lucide-react-native';
+import { ChevronLeft, Clock, Trash2 } from 'lucide-react-native';
 import { COLORS } from '../../../theme/colors';
 import { fetchOngoingOrders, closeOrder, markOrderAsPaid, cancelOrder, OngoingOrder } from '../services/orderService';
+import { getDeletePolicy, softDeleteKotItem } from '../services/kitchenService';
+import { getOrderStatusDisplay } from '../../../utils/orderStatus';
 import { emitToast } from '../../../utils/toast';
 import PaymentModal from '../components/PaymentModal';
 import { useAuth } from '../../../context/AuthContext';
@@ -31,6 +34,7 @@ export default function OngoingOrdersScreen({
   initialFilter,
 }: Readonly<OngoingOrdersScreenProps>) {
   const { user } = useAuth();
+  const isManager = (user?.role ?? user?.role_name ?? '').toLowerCase().trim() === 'manager';
   const [orders, setOrders] = useState<OngoingOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterType>(initialFilter || 'all');
@@ -40,6 +44,25 @@ export default function OngoingOrdersScreen({
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [expandedOrders, setExpandedOrders] = useState<number[]>([]);
+
+  const blinkAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blinkAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+        Animated.timing(blinkAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [blinkAnim]);
+
+  type DeleteItemTarget = { kot_item_id: number; item_name: string; quantity: number; kot_status: string };
+  const [deleteItemTarget, setDeleteItemTarget] = useState<DeleteItemTarget | null>(null);
+  const [deleteItemPassword, setDeleteItemPassword] = useState('');
+  const [deleteItemReason, setDeleteItemReason] = useState('');
+  const [deletingItem, setDeletingItem] = useState(false);
 
   const loadOrders = async () => {
     try {
@@ -57,6 +80,54 @@ export default function OngoingOrdersScreen({
     const interval = setInterval(loadOrders, 10000);
     return () => clearInterval(interval);
   }, []);
+
+  const openItemDeleteModal = (kotItemId: number, itemName: string, quantity: number, kotStatus: string) => {
+    const policy = getDeletePolicy(kotStatus);
+    if (!policy.allowed) {
+      emitToast(`Items with status "${kotStatus}" cannot be deleted.`, 'warning', 3500, 'Cannot Delete');
+      return;
+    }
+    setDeleteItemTarget({ kot_item_id: kotItemId, item_name: itemName, quantity, kot_status: kotStatus });
+    setDeleteItemPassword('');
+    setDeleteItemReason('');
+  };
+
+  const confirmItemDelete = async () => {
+    if (!deleteItemTarget) return;
+    const policy = getDeletePolicy(deleteItemTarget.kot_status);
+
+    if (policy.needsPassword && !deleteItemPassword.trim()) {
+      emitToast('Enter the authorisation password to delete this item.', 'warning', 3000, 'Password Required');
+      return;
+    }
+    if (policy.needsReason && !deleteItemReason.trim()) {
+      emitToast('A reason is mandatory for items that are being prepared or are ready.', 'warning', 3000, 'Reason Required');
+      return;
+    }
+
+    setDeletingItem(true);
+    try {
+      await softDeleteKotItem(deleteItemTarget.kot_item_id, {
+        password: policy.needsPassword ? deleteItemPassword.trim() : undefined,
+        reason: deleteItemReason.trim() || undefined,
+        deleted_by: user?.name ?? user?.full_name ?? user?.username ?? 'captain',
+      });
+      emitToast('Item deleted successfully', 'success', 2500, 'Item Deleted');
+      setOrders(prev => prev.map(order => ({
+        ...order,
+        items: order.items.map(i =>
+          i.kot_item_id === deleteItemTarget.kot_item_id
+            ? { ...i, kot_status: 'CANCELLED', status: 'CANCELLED' }
+            : i
+        ),
+      })));
+      setDeleteItemTarget(null);
+    } catch (err: any) {
+      emitToast(err?.message || 'Please try again.', 'error', 3000, 'Delete Failed');
+    } finally {
+      setDeletingItem(false);
+    }
+  };
 
   const filtered = orders.filter((o) => {
     if (filter === 'all') return true;
@@ -168,14 +239,21 @@ export default function OngoingOrdersScreen({
     const showPaymentBadge = true;
     const showCollectPayment = !isPaid;
     const canCancel = isCancellable(item);
-
+    const hasReadyItem = item.order_type === 'dine-in' && item.items.some(
+      i => (i.kot_status || i.status || '').toUpperCase() === 'READY'
+    );
 
     return (
       <TouchableOpacity
-        style={styles.card}
+        style={[styles.card, hasReadyItem && styles.readyCard]}
         activeOpacity={0.7}
         onPress={() => onEditOrder(item)}
       >
+        {hasReadyItem && (
+          <Animated.View style={[styles.readyBadge, { opacity: blinkAnim }]} pointerEvents="none">
+            <Text style={styles.readyBadgeText}>Ready for captain</Text>
+          </Animated.View>
+        )}
         <View style={styles.cardHeader}>
           <View style={styles.cardLeft}>
             {item.order_type === 'dine-in' && !!item.table_number && (
@@ -227,15 +305,31 @@ export default function OngoingOrdersScreen({
           <View style={styles.itemListContainer}>
             <View style={styles.itemListTopBorder} />
             {item.items.map((orderItem, idx) => {
-              // Assign a color for the dot based on index for demo (cycle through 3 colors)
-              const dotColors = ['#43A047', '#43A047', '#43A047']; // All green for now
-              const dotColor = dotColors[idx % dotColors.length];
+              const itemKotStatus = (orderItem.status || '').toUpperCase();
+              const canDeleteItem = !!orderItem.kot_item_id && itemKotStatus !== 'SERVED' && itemKotStatus !== 'CANCELLED';
+              const statusDisplay = getOrderStatusDisplay({ kitchenStatus: itemKotStatus });
+              const dotColor = statusDisplay.borderColor;
               return (
                 <View key={`${orderItem.item_id}_${idx}`} style={styles.itemRowCustom}>
                   <View style={[styles.itemDot, { backgroundColor: dotColor }]} />
                   <Text style={styles.itemNameCustom}>{orderItem.item_name}</Text>
                   <Text style={styles.itemQtyCustom}>×{orderItem.quantity}</Text>
                   <Text style={styles.itemPriceCustom}>₹{orderItem.price}</Text>
+                  <View style={[styles.itemStatusBadge, { backgroundColor: statusDisplay.backgroundColor, borderColor: statusDisplay.borderColor }]}>
+                    <Text style={[styles.itemStatusText, { color: statusDisplay.textColor }]}>{statusDisplay.label}</Text>
+                  </View>
+                  {canDeleteItem && (
+                    <TouchableOpacity
+                      style={styles.itemDeleteBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        openItemDeleteModal(orderItem.kot_item_id!, orderItem.item_name, orderItem.quantity, itemKotStatus);
+                      }}
+                    >
+                      <Trash2 size={15} color={COLORS.danger} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               );
             })}
@@ -262,7 +356,7 @@ export default function OngoingOrdersScreen({
                 <Text style={styles.collectPaymentText}>Collect Payment</Text>
               </TouchableOpacity>
             )}
-            {canCancel && (
+            {canCancel && isManager && (
               <TouchableOpacity
                 activeOpacity={0.7}
                 style={styles.cancelOrderBtn}
@@ -359,6 +453,69 @@ export default function OngoingOrdersScreen({
           onClose={() => setPaymentOrder(null)}
         />
       )}
+
+      {/* ITEM DELETE MODAL */}
+      <Modal
+        visible={deleteItemTarget != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteItemTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Delete Item</Text>
+            <Text style={styles.modalSubtitle}>
+              {deleteItemTarget?.item_name} × {deleteItemTarget?.quantity}
+            </Text>
+            <Text style={styles.modalBody}>Status: {deleteItemTarget?.kot_status}</Text>
+
+            {deleteItemTarget && getDeletePolicy(deleteItemTarget.kot_status).needsPassword && (
+              <>
+                <Text style={styles.modalLabel}>Password *</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  secureTextEntry
+                  placeholder="Enter authorisation password"
+                  placeholderTextColor={COLORS.textSecondary}
+                  value={deleteItemPassword}
+                  onChangeText={setDeleteItemPassword}
+                />
+              </>
+            )}
+
+            <Text style={[styles.modalLabel, { marginTop: deleteItemTarget && getDeletePolicy(deleteItemTarget.kot_status).needsPassword ? 0 : 4 }]}>
+              {deleteItemTarget && getDeletePolicy(deleteItemTarget.kot_status).needsReason ? 'Reason *' : 'Reason (optional)'}
+            </Text>
+            <TextInput
+              style={[styles.modalInput, { height: 60, textAlignVertical: 'top' }]}
+              multiline
+              placeholder={deleteItemTarget && getDeletePolicy(deleteItemTarget.kot_status).needsReason ? 'Why is this item being deleted?' : 'Optional reason'}
+              placeholderTextColor={COLORS.textSecondary}
+              value={deleteItemReason}
+              onChangeText={setDeleteItemReason}
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalDismissBtn]}
+                onPress={() => setDeleteItemTarget(null)}
+              >
+                <Text style={styles.modalDismissText}>Go Back</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalItemDeleteBtn, deletingItem && { opacity: 0.7 }]}
+                disabled={deletingItem}
+                onPress={confirmItemDelete}
+              >
+                {deletingItem
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={styles.modalItemDeleteText}>Delete</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={!!cancelTarget}
@@ -491,6 +648,21 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     minWidth: 48,
     textAlign: 'right',
+  },
+  itemDeleteBtn: {
+    marginLeft: 6,
+    padding: 2,
+  },
+  itemStatusBadge: {
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  itemStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   container: {
     flex: 1,
@@ -745,6 +917,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
+  modalItemDeleteBtn: {
+    backgroundColor: COLORS.danger,
+  },
+  modalItemDeleteText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
   modalLabel: {
     fontSize: 13,
     fontWeight: '600',
@@ -760,4 +940,15 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     backgroundColor: COLORS.primaryDark,
   },
+
+  readyCard: { borderWidth: 2, borderColor: '#FF6B35' },
+  readyBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FF6B35',
+    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginBottom: 8,
+  },
+  readyBadgeText: { fontSize: 10, fontWeight: '800', color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
 });

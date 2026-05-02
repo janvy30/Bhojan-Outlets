@@ -25,6 +25,7 @@ export interface OngoingOrder {
     wait_time_minutes?: number;
     status?: string;
     kot_status?: string;
+    kot_item_id?: number;
     assigned_to?: number | null;
     order_item_id?: number;
     daily_item_number?: number;
@@ -71,6 +72,7 @@ export async function fetchOngoingOrders(): Promise<OngoingOrder[]> {
             typeof item.item_id === 'string' || typeof item.item_id === 'number'
               ? String(item.item_id)
               : '',
+          kot_item_id: typeof item.kot_item_id === 'number' ? item.kot_item_id : undefined,
         }))
       : [],
   }));
@@ -102,11 +104,26 @@ export async function markOrderAsPaid(orderId: number, amount: number): Promise<
 const CLIENT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const OUTLET_ID = '650e8400-e29b-41d4-a716-446655440001';
 
+export interface LastOrderItem {
+  item_id: string | number;
+  item_name: string;
+  price: number;
+  quantity: number;
+}
+
+export interface LastOrder {
+  order_id: number;
+  created_at: string;
+  total_amount: number;
+  items: LastOrderItem[];
+}
+
 export interface CustomerLookupResult {
   customer_id?: number | string;
   name: string;
   mobile?: string;
   email?: string;
+  last_order?: LastOrder | null;
 }
 
 export async function lookupCustomerByMobile(mobile: string): Promise<CustomerLookupResult | null> {

@@ -11,8 +11,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Modal,
-  TextInput,
   useWindowDimensions,
 } from 'react-native';
 import { emitToast } from '../../../utils/toast';
@@ -25,7 +23,6 @@ import {
   KitchenWorkflowStatus,
   normalizeKitchenStatus,
 } from '../../../utils/orderStatus';
-import { getDeletePolicy, softDeleteKotItem } from '../services/kitchenService';
 import BASE_URL  from '../../../config/api';
 
 const API = BASE_URL;
@@ -70,12 +67,6 @@ export default function KitchenScreen({ onBack }: Readonly<KitchenScreenProps>) 
   const [now, setNow] = useState(Date.now());
 
   const [selectedStaff, setSelectedStaff] = useState<Record<number, string | null>>({});
-
-  // Delete modal state
-  const [deleteTarget, setDeleteTarget] = useState<KitchenItem | null>(null);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteReason, setDeleteReason] = useState('');
-  const [deleting, setDeleting] = useState(false);
 
   const staffNameById = useMemo(
     () => Object.fromEntries(staff.map(member => [member.id, member.name])),
@@ -268,48 +259,6 @@ export default function KitchenScreen({ onBack }: Readonly<KitchenScreenProps>) 
     return getKitchenRowColor(status);
   };
 
-  const openDeleteModal = (item: KitchenItem) => {
-    const policy = getDeletePolicy(item.status);
-    if (!policy.allowed) {
-      emitToast(`Items with status "${item.status}" cannot be deleted. Use VOID flow instead.`, 'warning', 3500, 'Cannot Delete');
-      return;
-    }
-    setDeleteTarget(item);
-    setDeletePassword('');
-    setDeleteReason('');
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    const policy = getDeletePolicy(deleteTarget.status);
-
-    if (policy.needsPassword && !deletePassword.trim()) {
-      emitToast('Enter the authorisation password to delete this item.', 'warning', 3000, 'Password Required');
-      return;
-    }
-    if (policy.needsReason && !deleteReason.trim()) {
-      emitToast('A reason is mandatory for items that are being prepared or are ready.', 'warning', 3000, 'Reason Required');
-      return;
-    }
-
-    setDeleting(true);
-    try {
-      await softDeleteKotItem(deleteTarget.kot_item_id, {
-        password: policy.needsPassword ? deletePassword.trim() : undefined,
-        reason: deleteReason.trim() || undefined,
-        deleted_by: 1, // Temporary value until auth user id is wired.
-      });
-
-      // Optimistic remove from list
-      setItems(prev => prev.filter(i => i.kot_item_id !== deleteTarget.kot_item_id));
-      setDeleteTarget(null);
-    } catch (err: any) {
-      emitToast(err?.message || 'Please try again.', 'error', 3000, 'Delete Failed');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   const getAge = (time: string) => {
     const mins = Math.max(0, Math.floor((now - new Date(time).getTime()) / 60000));
     return `${mins} min`;
@@ -448,15 +397,6 @@ export default function KitchenScreen({ onBack }: Readonly<KitchenScreenProps>) 
           {item.status === 'READY' && (
             <Text style={styles.readyNote}>Ready for captain</Text>
           )}
-
-          {item.status !== 'SERVED' && item.status !== 'CANCELLED' && (
-            <TouchableOpacity
-              style={[styles.btn, styles.deleteBtn]}
-              onPress={() => openDeleteModal(item)}
-            >
-              <Text style={styles.btnText}>Delete</Text>
-            </TouchableOpacity>
-          )}
         </View>
       </View>
     );
@@ -576,11 +516,6 @@ export default function KitchenScreen({ onBack }: Readonly<KitchenScreenProps>) 
             {item.status === 'READY' && (
               <Text style={styles.readyNote}>Ready for captain</Text>
             )}
-            {item.status !== 'SERVED' && item.status !== 'CANCELLED' && (
-              <TouchableOpacity style={[styles.cardBtn, styles.deleteBtn]} onPress={() => openDeleteModal(item)}>
-                <Text style={styles.btnText}>Delete</Text>
-              </TouchableOpacity>
-            )}
           </View>
         </View>
       </View>
@@ -641,83 +576,6 @@ export default function KitchenScreen({ onBack }: Readonly<KitchenScreenProps>) 
             );
           })}
       </View>
-
-      {/* DELETE CONFIRMATION MODAL */}
-      <Modal
-        visible={deleteTarget != null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Delete KOT Item</Text>
-            <Text style={styles.modalSubtitle}>
-              {deleteTarget?.item_name} × {deleteTarget?.quantity}
-            </Text>
-            <Text style={styles.modalStatus}>Status: {deleteTarget?.status}</Text>
-
-            {deleteTarget && getDeletePolicy(deleteTarget.status).needsPassword && (
-              <>
-                <Text style={styles.modalLabel}>Password *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  secureTextEntry
-                  placeholder="Enter authorisation password"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={deletePassword}
-                  onChangeText={setDeletePassword}
-                />
-              </>
-            )}
-
-            {deleteTarget && getDeletePolicy(deleteTarget.status).needsReason ? (
-              <>
-                <Text style={styles.modalLabel}>Reason *</Text>
-                <TextInput
-                  style={[styles.modalInput, { height: 60, textAlignVertical: 'top' }]}
-                  multiline
-                  placeholder="Why is this item being deleted?"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={deleteReason}
-                  onChangeText={setDeleteReason}
-                />
-              </>
-            ) : (
-              <>
-                <Text style={styles.modalLabel}>Reason (optional)</Text>
-                <TextInput
-                  style={[styles.modalInput, { height: 60, textAlignVertical: 'top' }]}
-                  multiline
-                  placeholder="Optional reason"
-                  placeholderTextColor={COLORS.textSecondary}
-                  value={deleteReason}
-                  onChangeText={setDeleteReason}
-                />
-              </>
-            )}
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={[styles.modalBtn, styles.modalCancelBtn]}
-                onPress={() => setDeleteTarget(null)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalBtn, styles.modalDeleteBtn, deleting && { opacity: 0.7 }]}
-                disabled={deleting}
-                onPress={confirmDelete}
-              >
-                {deleting
-                  ? <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
-                  : <Text style={styles.modalDeleteText}>Delete</Text>
-                }
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {isSmallScreen ? (
         <FlatList
@@ -917,99 +775,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: COLORS.textSecondary,
     fontWeight: '600',
-  },
-
-  deleteBtn: {
-    backgroundColor: COLORS.danger,
-    marginTop: 4,
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  modalCard: {
-    width: 340,
-    backgroundColor: COLORS.card,
-    borderRadius: 14,
-    padding: 20,
-  },
-
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-
-  modalSubtitle: {
-    fontSize: 13,
-    color: COLORS.textPrimary,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-
-  modalStatus: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    marginBottom: 14,
-  },
-
-  modalLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 4,
-  },
-
-  modalInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 13,
-    color: COLORS.textPrimary,
-    backgroundColor: COLORS.primaryDark,
-    marginBottom: 12,
-  },
-
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 4,
-  },
-
-  modalBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-
-  modalCancelBtn: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-
-  modalCancelText: {
-    color: COLORS.textPrimary,
-    fontWeight: '600',
-    fontSize: 13,
-  },
-
-  modalDeleteBtn: {
-    backgroundColor: COLORS.danger,
-  },
-
-  modalDeleteText: {
-    color: COLORS.textOnPrimary,
-    fontWeight: '700',
-    fontSize: 13,
   },
 
   loader: {

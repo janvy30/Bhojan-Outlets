@@ -26,7 +26,7 @@ export function getDeletePolicy(status: string | null | undefined): DeletePolicy
 export interface SoftDeletePayload {
   password?: string;
   reason?: string;
-  deleted_by?: number;
+  deleted_by?: string | number;
 }
 
 export async function softDeleteKotItem(kotItemId: number, payload: SoftDeletePayload): Promise<void> {

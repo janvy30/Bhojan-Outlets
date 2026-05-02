@@ -99,6 +99,7 @@ const OrderModule: React.FC = () => {
               }
             }}
             onGoToTables={() => setScreen('tables')}
+            onCancelOrder={() => { setSelectedOrder(null); setScreen('home'); }}
             tableNumber={selectedOrder?.table_id || table?.id || null}
             tableName={resolvedTableName}
             orderType={

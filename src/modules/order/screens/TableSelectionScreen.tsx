@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   View,
   Text,
   TouchableOpacity,
@@ -15,6 +16,7 @@ import { CalendarPlus, ChevronLeft, ChevronDown, Search, Users } from 'lucide-re
 import { COLORS } from '../../../theme/colors';
 import BASE_URL from '../../../config/api';
 import ReservationScreen from './ReservationScreen';
+import { fetchOngoingOrders } from '../services/orderService';
 
 interface Table {
   id: number;
@@ -60,6 +62,44 @@ export default function TableSelectionScreen({ onBack = () => {}, onSelectTable,
   const [showSectionPicker, setShowSectionPicker] = useState(false);
   const [showSearchBox, setShowSearchBox] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [readyTableIds, setReadyTableIds] = useState<Set<number>>(new Set());
+  const blinkAnim = useRef(new Animated.Value(1)).current;
+
+  // Continuous blink animation — runs as long as the component is mounted.
+  // Overlay visibility is controlled via readyTableIds, not by stopping this.
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blinkAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+        Animated.timing(blinkAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [blinkAnim]);
+
+  const fetchReadyTables = async () => {
+    try {
+      const orders = await fetchOngoingOrders();
+      const ids = new Set<number>();
+      for (const order of orders) {
+        if (order.order_type === 'dine-in' && order.table_id !== null) {
+          if (order.items.some(item => (item.kot_status || item.status || '').toUpperCase() === 'READY')) {
+            ids.add(order.table_id);
+          }
+        }
+      }
+      setReadyTableIds(ids);
+    } catch {
+      // non-critical; silently ignore
+    }
+  };
+
+  useEffect(() => {
+    fetchReadyTables();
+    const interval = setInterval(fetchReadyTables, 10_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => { fetchTables(); }, []);
 
@@ -108,8 +148,15 @@ export default function TableSelectionScreen({ onBack = () => {}, onSelectTable,
     else if (statusKey === 'reserved') cardStyle = styles.reserved;
     else if (statusKey === 'needs_cleaning') cardStyle = styles.needsCleaning;
 
+    const hasReadyOrder = readyTableIds.has(item.id);
+
     return (
-      <TouchableOpacity key={item.id} onPress={() => onSelectTable(item)} style={[styles.table, cardStyle]}>
+      <TouchableOpacity key={item.id} onPress={() => onSelectTable(item)} style={[styles.table, cardStyle, hasReadyOrder && styles.readyBorder]}>
+        {hasReadyOrder && (
+          <Animated.View style={[styles.readyBadge, { opacity: blinkAnim }]} pointerEvents="none">
+            <Text style={styles.readyBadgeText}>Ready</Text>
+          </Animated.View>
+        )}
         <Text style={styles.tableNumber}>{item.table_number}</Text>
         <Text style={styles.tableStatus}>{statusKey.replace('_', ' ')}</Text>
         <View style={styles.capacityBadge}>
@@ -350,4 +397,12 @@ const styles = StyleSheet.create({
 
   emptyState: { paddingVertical: 30, alignItems: 'center' },
   emptyText: { color: COLORS.textSecondary, fontSize: 14 },
+
+  readyBorder: { borderWidth: 2, borderColor: '#FF6B35' },
+  readyBadge: {
+    position: 'absolute', top: 6, right: 6,
+    backgroundColor: '#FF6B35', borderRadius: 4,
+    paddingHorizontal: 5, paddingVertical: 2,
+  },
+  readyBadgeText: { fontSize: 9, fontWeight: '800', color: '#fff', textTransform: 'uppercase', letterSpacing: 0.5 },
 });

@@ -18,7 +18,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity, Pressable, ScrollView, Modal, ActivityIndicator } from 'react-native';
-import { ChevronLeft, Search, User, Phone, Trash2, Users } from 'lucide-react-native';
+import { ChevronLeft, Search, User, Phone, Trash2, Users, Clock, ChevronDown } from 'lucide-react-native';
 import { MenuItem } from '../../../../data/mockData';
 import { fetchMenuItems, ApiMenuItem } from '../services/menuService';
 import MenuItemCard from '../components/MenuItemCard';
@@ -29,6 +29,7 @@ import { COLORS } from '../../../theme/colors';
 import { emitToast } from '../../../utils/toast';
 import { getOrderStatusDisplay } from '../../../utils/orderStatus';
 import { markOrderAsPaid, lookupCustomerByMobile, cancelOrder } from '../services/orderService';
+import type { LastOrder } from '../services/orderService';
 import BASE_URL from '../../../config/api';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -86,6 +87,15 @@ interface TableType {
   outlet_id: number | null;
 }
 
+const formatLastOrderDate = (dateStr: string): string => {
+  try {
+    const d = new Date(dateStr);
+    return `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })}`;
+  } catch {
+    return '';
+  }
+};
+
 const toCartMenuItem = (itemId: string, name: string, price: number, menuItems: MenuItem[] = []): MenuItem => {
   const fromMenu = menuItems.find((m) => m.id === String(itemId));
   if (fromMenu) return fromMenu;
@@ -139,6 +149,8 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const [cancelPassword, setCancelPassword] = useState('');
   const [cancelReason, setCancelReason] = useState('');
+  const [lastOrder, setLastOrder] = useState<LastOrder | null>(null);
+  const [showLastOrder, setShowLastOrder] = useState(false);
 
   const effectiveOrderType = orderTypeOverride || orderType || 'takeaway';
 
@@ -427,15 +439,22 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
   useEffect(() => {
     if (customer.phone.length !== 10) {
       setCustomerId(null);
+      setLastOrder(null);
+      setShowLastOrder(false);
       return;
     }
     let cancelled = false;
     setLookingUpCustomer(true);
+    setLastOrder(null);
+    setShowLastOrder(false);
     lookupCustomerByMobile(customer.phone)
       .then((result) => {
         if (!cancelled) {
           if (result?.name) setCustomer((prev) => ({ ...prev, name: result.name }));
           setCustomerId(result?.customer_id ?? null);
+          const lo = result?.last_order ?? null;
+          setLastOrder(lo);
+          if (lo) setShowLastOrder(true);
         }
       })
       .finally(() => { if (!cancelled) setLookingUpCustomer(false); });
@@ -559,6 +578,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
       const s = (ci.kot_status || '').toUpperCase();
       return s === 'READY' || s === 'SERVED';
     });
+  const isManager = (user?.role ?? user?.role_name ?? '').toLowerCase().trim() === 'manager';
 
   const openCancelOrderModal = () => {
     setCancelPassword('');
@@ -590,6 +610,18 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
     } finally {
       setCancellingOrder(false);
     }
+  };
+
+  const handleAddAllFromLastOrder = () => {
+    if (!lastOrder) return;
+    const toAdd = lastOrder.items.flatMap(lo => {
+      const menuItem = menuItems.find(m => m.id === String(lo.item_id));
+      if (!menuItem || newItems.some(c => c.item.id === menuItem.id)) return [];
+      return [{ item: menuItem, qty: lo.quantity, cooking_note: '' as string, delay_minutes: 0 }];
+    });
+    if (toAdd.length === 0) return;
+    setNewItems(prev => [...prev, ...toAdd]);
+    emitToast(`${toAdd.length} item${toAdd.length > 1 ? 's' : ''} added to cart`, 'success', 2000);
   };
 
   /**
@@ -780,6 +812,67 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
                 )}
               </View>
             </View>
+
+            {/* LAST ORDER RECOMMENDATION */}
+            {lastOrder && (
+              <View style={styles.lastOrderCard}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={styles.lastOrderHeader}
+                  onPress={() => setShowLastOrder(prev => !prev)}
+                >
+                  <Clock size={13} color={COLORS.primary} />
+                  <Text style={styles.lastOrderTitle}>Last Order</Text>
+                  <Text style={styles.lastOrderMeta}>
+                    {formatLastOrderDate(lastOrder.created_at)}  ·  ₹ {lastOrder.total_amount}
+                  </Text>
+                  <ChevronDown
+                    size={15}
+                    color={COLORS.textSecondary}
+                    style={{ transform: [{ rotate: showLastOrder ? '180deg' : '0deg' }] }}
+                  />
+                </TouchableOpacity>
+
+                {showLastOrder && (
+                  <>
+                    {lastOrder.items.map((lo) => {
+                      const menuItem = menuItems.find(m => m.id === String(lo.item_id));
+                      const available = !!menuItem;
+                      return (
+                        <TouchableOpacity
+                          key={String(lo.item_id)}
+                          activeOpacity={available ? 0.7 : 1}
+                          disabled={!available}
+                          onPress={() => available && updateCart(menuItem!, 1)}
+                          style={[styles.lastOrderItemRow, !available && { opacity: 0.4 }]}
+                        >
+                          <Text style={[styles.lastOrderItemName, !available && { textDecorationLine: 'line-through' }]}>
+                            {lo.item_name}
+                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={styles.lastOrderItemDetail}>×{lo.quantity}  ₹{lo.price}</Text>
+                            {!available ? (
+                              <Text style={styles.unavailableChip}>unavailable</Text>
+                            ) : (
+                              <Text style={styles.lastOrderAddHint}>+ Add</Text>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {lastOrder.items.some(lo => menuItems.some(m => m.id === String(lo.item_id))) && (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        style={styles.addAllBtn}
+                        onPress={handleAddAllFromLastOrder}
+                      >
+                        <Text style={styles.addAllBtnText}>+ Add All to Cart</Text>
+                      </TouchableOpacity>
+                    )}
+                  </>
+                )}
+              </View>
+            )}
 
             {/* SEARCH BAR */}
             <View style={styles.searchContainer}>
@@ -1077,7 +1170,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
                       <Text style={styles.collectPaymentBtnText}>Collect Payment</Text>
                     </TouchableOpacity>
                   ) : null}
-                  {isCancellableOrder && (
+                  {isCancellableOrder && isManager && (
                     <TouchableOpacity activeOpacity={0.7} style={[styles.cancelOrderBtnFull, { flex: 1 }]} onPress={openCancelOrderModal}>
                       <Text style={styles.cancelOrderBtnText}>Cancel Order</Text>
                     </TouchableOpacity>
@@ -1113,7 +1206,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
                   </View>
 
                   {/* Row 2: Collect Payment + Cancel Order (each flex:1, full-width when alone) */}
-                  {(showCollectPaymentBtn || (existingOrderId && paymentStatus === 'PAID') || isCancellableOrder) && (
+                  {(showCollectPaymentBtn || (existingOrderId && paymentStatus === 'PAID') || (isCancellableOrder && isManager)) && (
                     <View style={styles.btnRow}>
                       {existingOrderId && paymentStatus === 'PAID' ? (
                         <View style={[styles.paidBadgeFull, { flex: 1 }]}><Text style={styles.paidBadgeFullText}>✓ Paid</Text></View>
@@ -1122,7 +1215,7 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
                           <Text style={styles.collectPaymentBtnText}>Collect Payment</Text>
                         </TouchableOpacity>
                       ) : null}
-                      {isCancellableOrder && (
+                      {isCancellableOrder && isManager && (
                         <TouchableOpacity activeOpacity={0.7} style={[styles.cancelOrderBtnFull, { flex: 1 }]} onPress={openCancelOrderModal}>
                           <Text style={styles.cancelOrderBtnText}>Cancel Order</Text>
                         </TouchableOpacity>
@@ -1744,6 +1837,76 @@ cancelModalInput: {
   fontSize: 14,
   color: COLORS.textPrimary,
   backgroundColor: COLORS.primaryDark,
+},
+lastOrderCard: {
+  backgroundColor: COLORS.dineInTint,
+  borderWidth: 1,
+  borderColor: COLORS.border,
+  borderRadius: 12,
+  marginBottom: 14,
+},
+lastOrderHeader: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 6,
+  paddingHorizontal: 12,
+  paddingVertical: 10,
+},
+lastOrderTitle: {
+  fontSize: 12,
+  fontWeight: '700',
+  color: COLORS.primary,
+  flex: 1,
+  marginLeft: 2,
+},
+lastOrderMeta: {
+  fontSize: 11,
+  color: COLORS.textSecondary,
+  marginRight: 4,
+},
+lastOrderItemRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  paddingHorizontal: 12,
+  paddingVertical: 7,
+  borderTopWidth: 1,
+  borderTopColor: COLORS.border,
+},
+lastOrderItemName: {
+  fontSize: 13,
+  color: COLORS.textPrimary,
+  flex: 1,
+},
+lastOrderItemDetail: {
+  fontSize: 12,
+  color: COLORS.textSecondary,
+},
+unavailableChip: {
+  fontSize: 10,
+  color: COLORS.danger,
+  backgroundColor: COLORS.dangerTint,
+  paddingHorizontal: 5,
+  paddingVertical: 2,
+  borderRadius: 4,
+},
+lastOrderAddHint: {
+  fontSize: 11,
+  color: COLORS.primary,
+  fontWeight: '600',
+},
+addAllBtn: {
+  margin: 10,
+  marginTop: 6,
+  backgroundColor: COLORS.primary,
+  borderRadius: 8,
+  paddingVertical: 9,
+  alignItems: 'center',
+},
+addAllBtnText: {
+  color: COLORS.textOnPrimary,
+  fontWeight: '700',
+  fontSize: 13,
 },
 });
 
