@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.git
+*.md
+android
+ios
+temp-android*
+*.png
+*.lnk
