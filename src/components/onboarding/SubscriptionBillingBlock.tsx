@@ -1,5 +1,5 @@
 import { View, Text } from "react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOnboarding } from "../../context/OnboardingContext";
 
 import Dropdown from "../Dropdown";
@@ -10,7 +10,7 @@ import api from "../../services/api";
 
 import { getPlans } from "../../services/onboardingService";
 
-export default function SubscriptionBillingBlock() {
+export default function SubscriptionBillingBlock({ mode }: any) {
   const { form, updateField, errors } = useOnboarding();
 
   const [plans, setPlans] = useState<any[]>([]);
@@ -19,6 +19,8 @@ export default function SubscriptionBillingBlock() {
 
   const [billingOptions, setBillingOptions] = useState<any[]>([]);
   const [basePrice, setBasePrice] = useState(0);
+  const userPickedCycle = useRef(false);
+  const lastFetchedPlanId = useRef<string>("");
 
   /* ================================
      FETCH PLANS
@@ -36,7 +38,9 @@ export default function SubscriptionBillingBlock() {
           return;
         }
 
-        const mapped = data.map((p: any) => ({
+        const mapped = data
+        .filter((p: any) => !p.is_deleted && p.is_active !== false)
+        .map((p: any) => ({
           label: p.name,
           value: p.id,
         }));
@@ -58,6 +62,8 @@ export default function SubscriptionBillingBlock() {
      FETCH PLAN DETAILS
   ================================ */
   const fetchPlanDetails = async (planId: string) => {
+    if (!planId) return;
+
     try {
       const res = await api.get(`/plans/${planId}/details`);
       const data = res.data.data;
@@ -81,6 +87,11 @@ export default function SubscriptionBillingBlock() {
 
       updateField("max_users_allowed", data.max_users_allowed);
       updateField("max_devices_allowed", data.max_devices_allowed);
+
+      // ✅ AUTO-FILL MAX OUTLETS FROM PLAN
+      if (data.outlets_allowed !== undefined && data.outlets_allowed !== null) {
+        updateField("max_outlets_allowed", String(data.outlets_allowed));
+      }
       updateField("pos_integration", data.pos_integration);
       updateField("third_party_integrations", data.third_party_integrations);
 
@@ -89,36 +100,108 @@ export default function SubscriptionBillingBlock() {
     }
   };
 
+  useEffect(() => {
+    if (!form.plan_id) return;
+    if (form.plan_id === lastFetchedPlanId.current) return;
+
+    lastFetchedPlanId.current = form.plan_id;
+    userPickedCycle.current = false;
+    fetchPlanDetails(form.plan_id);
+  }, [form.plan_id]);
+
+  // FIX: When billingOptions loads asynchronously (e.g. in view/edit mode),
+  // form.billing_cycle is already set but the dropdown had no options yet.
+  // Re-sync billing_cycle into the field once options arrive so the
+  // dropdown correctly shows the selected value.
+  useEffect(() => {
+    if (
+      billingOptions.length > 0 &&
+      form.billing_cycle &&
+      (mode === "view" || mode === "edit")
+    ) {
+      const normalizedCycle = String(form.billing_cycle).trim().toLowerCase();
+      const matched = billingOptions.find((b) => b.cycle === normalizedCycle);
+      if (matched) {
+        updateField("billing_cycle", matched.cycle);
+      }
+    }
+  }, [billingOptions]);
+
   /* ================================
      BILLING CALCULATION (FIXED)
   ================================ */
   const handleBillingChange = (cycle: string) => {
+    // User made a manual choice — lock it in, prevent any future overwrite
+    userPickedCycle.current = true;
     updateField("billing_cycle", cycle);
-
-    const selected = billingOptions.find(
-      (b) => b.cycle === cycle
-    );
-
-    if (!selected) return;
-
-    const durationDays = Number(selected.duration || 0);
-    const months = durationDays / 30;
-
-    const originalPrice = basePrice * months;
-    const discount = Number(selected.discount || 0);
-    const finalPrice = originalPrice * (1 - discount / 100);
-
-    updateField("base_price", String(Math.round(originalPrice)));
-    updateField("final_price", String(Math.round(finalPrice)));
-    updateField("discount_percentage", String(discount));
-
-    const start = new Date();
-    const end = new Date();
-    end.setDate(start.getDate() + durationDays);
-
-    updateField("subscription_start_date", start.toISOString());
-    updateField("subscription_end_date", end.toISOString());
   };
+
+  /* ================================
+     PAYMENT STATUS CHANGE
+     BUG FIX: When payment_status is set to UNPAID, automatically
+     set onboarding_status to INACTIVE (even if admin manually
+     selected ACTIVE). When payment_status is set to PAID,
+     automatically set onboarding_status to ACTIVE.
+  ================================ */
+  const handlePaymentStatusChange = (v: string) => {
+    updateField("payment_status", v);
+
+    if (v === "UNPAID") {
+      // Force inactive — client has not paid yet
+      updateField("onboarding_status", "INACTIVE");
+    } else if (v === "PAID") {
+      // Payment confirmed → activate the client
+      updateField("onboarding_status", "ACTIVE");
+    }
+  };
+
+  useEffect(() => {
+  if (!form.subscription_start_date) {
+    updateField("subscription_start_date", new Date().toISOString());
+  }
+}, []);
+
+  useEffect(() => {
+  if (!form.billing_cycle || !form.subscription_start_date) return;
+
+  const selected = billingOptions.find(
+    (b) => b.cycle === form.billing_cycle
+  );
+
+  if (!selected) return;
+
+  const durationDays = Number(selected.duration || 0);
+
+  const start = new Date(form.subscription_start_date);
+  const end = new Date(start);
+
+  end.setDate(start.getDate() + durationDays);
+
+  updateField("subscription_end_date", end.toISOString());
+
+}, [form.billing_cycle, form.subscription_start_date, billingOptions]);
+
+useEffect(() => {
+  if (!form.billing_cycle) return;
+
+  const selected = billingOptions.find(
+    (b) => b.cycle === form.billing_cycle
+  );
+
+  if (!selected) return;
+
+  const durationDays = Number(selected.duration || 0);
+  const months = durationDays / 30;
+
+  const originalPrice = basePrice * months;
+  const discount = Number(selected.discount || 0);
+  const finalPrice = originalPrice * (1 - discount / 100);
+
+  updateField("base_price", String(Math.round(originalPrice)));
+  updateField("final_price", String(Math.round(finalPrice)));
+  updateField("discount_percentage", String(discount));
+
+}, [form.billing_cycle, billingOptions, basePrice]);
 
   /* ================================
      UI
@@ -141,23 +224,27 @@ export default function SubscriptionBillingBlock() {
           options={plans}
           loading={loadingPlans}
           value={form.plan_id}
-          onChange={(v: string) => {
+         onChange={(v: string) => {
+            userPickedCycle.current = false;
+            lastFetchedPlanId.current = v;
             updateField("plan_id", v);
             fetchPlanDetails(v);
           }}
           error={errors.plan_id}
+          disabled={mode === "view"}
         />
 
         <Dropdown
           label="Billing Cycle"
           required
           options={billingOptions.map((b) => ({
-            label: b.cycle,
+            label: b.cycle.charAt(0).toUpperCase() + b.cycle.slice(1),
             value: b.cycle,
           }))}
           value={form.billing_cycle}
           onChange={handleBillingChange}
           error={errors.billing_cycle}
+          disabled={mode === "view"}
         />
 
         <TextField
@@ -184,30 +271,34 @@ export default function SubscriptionBillingBlock() {
       <FormGrid columns={2}>
 
         <DateField
-          label="Start Date"
-          required
-          value={form.subscription_start_date}
-          onChange={(v: string) =>
-            updateField("subscription_start_date", v)
-          }
-          error={errors.subscription_start_date}
-        />
+  label="Start Date"
+  required
+  value={form.subscription_start_date}
+  onChange={() => {}} // ❌ block manual changes
+  error={errors.subscription_start_date}
+  disabled={true} // 🔒 ALWAYS LOCKED
+/>
 
-        <DateField
-          label="End Date"
-          required
-          value={form.subscription_end_date}
-          onChange={(v: string) =>
-            updateField("subscription_end_date", v)
-          }
-          error={errors.subscription_end_date}
-        />
+<DateField
+  label="End Date"
+  required
+  value={form.subscription_end_date}
+  onChange={() => {}} // ❌ block manual changes
+  error={errors.subscription_end_date}
+  disabled={true} // 🔒 ALWAYS LOCKED
+/>
 
       </FormGrid>
 
       {/* ===== GROUP 3 ===== */}
       <FormGrid>
 
+        {/*
+          BUG FIX: Payment Status now uses handlePaymentStatusChange
+          which automatically syncs onboarding_status:
+            UNPAID  → INACTIVE
+            PAID    → ACTIVE
+        */}
         <Dropdown
           label="Payment Status"
           options={[
@@ -215,10 +306,9 @@ export default function SubscriptionBillingBlock() {
             { label: "Unpaid", value: "UNPAID" },
           ]}
           value={form.payment_status}
-          onChange={(v: string) =>
-            updateField("payment_status", v)
-          }
+          onChange={handlePaymentStatusChange}
           error={errors.payment_status}
+          disabled={mode === "view"}
         />
 
         <Dropdown
@@ -228,10 +318,9 @@ export default function SubscriptionBillingBlock() {
             { label: "Cash", value: "CASH" },
           ]}
           value={form.payment_mode}
-          onChange={(v: string) =>
-            updateField("payment_mode", v)
-          }
+          onChange={(v: string) => updateField("payment_mode", v)}
           error={errors.payment_mode}
+          disabled={mode === "view"}
         />
 
         <TextField
@@ -241,19 +330,18 @@ export default function SubscriptionBillingBlock() {
             updateField("payment_ref_number", v.slice(0, 50))
           }
           error={errors.payment_ref_number}
+          editable={mode !== "view"}
         />
 
         <Dropdown
           label="Invoice Generation"
-          options={[
-            { label: "Yes", value: true },
-            { label: "No", value: false },
-          ]}
+          options={["Yes", "No"]}
           value={form.invoice_generation_required}
-          onChange={(v: boolean) =>
+          onChange={(v: string) =>
             updateField("invoice_generation_required", v)
           }
           error={errors.invoice_generation_required}
+          disabled={mode === "view"}
         />
 
       </FormGrid>

@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createContext, useContext, useEffect, useState } from "react"
-import { qrMockData } from "../constants/qrMockData"
 
 const QRContext = createContext<any>(null)
 
@@ -24,15 +23,6 @@ export function QRCodesProvider({ children }: any) {
 
       if (stored) {
         setQrs(JSON.parse(stored))
-      } else {
-
-        // first time load mock data
-        setQrs(qrMockData)
-        await AsyncStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(qrMockData)
-        )
-
       }
 
     } catch (error) {

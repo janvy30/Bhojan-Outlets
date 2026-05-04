@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet, Alert } from "react-native";
 import * as DocumentPicker from "../../native/documentPicker";
 
 export default function MultiFileUpload({
@@ -6,18 +6,51 @@ export default function MultiFileUpload({
   value = [],
   onChange,
   error,
+  disabled = false,
 }: any) {
 
+  const allowedTypes = [
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "application/pdf",
+  ];
+
+  const isValidFile = (file: any) => {
+    const fileName = file.name?.toLowerCase() || "";
+
+    return (
+      allowedTypes.includes(file.mimeType || file.type) ||
+      fileName.endsWith(".jpg") ||
+      fileName.endsWith(".jpeg") ||
+      fileName.endsWith(".png") ||
+      fileName.endsWith(".pdf")
+    );
+  };
+
   const handlePick = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      multiple: true,
-      type: "*/*",
-    });
+    if (disabled) return;
 
-    if (result.canceled) return;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        type: "*/*",
+      });
 
-    const files = result.assets || [];
-    onChange([...(value || []), ...files]);
+      if (result.canceled) return;
+
+      const files = result.assets || [];
+
+      const validFiles = files.filter(isValidFile);
+
+      if (validFiles.length !== files.length) {
+        Alert.alert("Invalid Files", "Only JPG, JPEG, PNG, and PDF files are allowed");
+      }
+
+      onChange([...(value || []), ...validFiles]);
+    } catch (err) {
+      console.log("Multi file pick error:", err);
+    }
   };
 
   const removeFile = (index: number) => {
@@ -35,6 +68,7 @@ export default function MultiFileUpload({
           styles.uploadBox,
           value.length > 0 && styles.activeBox,
           error && styles.errorBorder,
+          disabled && styles.disabledBox,
         ]}
         onPress={handlePick}
       >
@@ -51,12 +85,13 @@ export default function MultiFileUpload({
         </Text>
       </Pressable>
 
-      {/* FILE LIST */}
       {value?.map((file: any, index: number) => (
         <View key={index} style={styles.fileRow}>
           <Text style={styles.fileName}>{file.name}</Text>
-          <Pressable onPress={() => removeFile(index)}>
-            <Text style={styles.remove}>Remove</Text>
+          <Pressable onPress={disabled ? undefined : () => removeFile(index)}>
+            <Text style={[styles.remove, disabled && styles.disabledText]}>
+              Remove
+            </Text>
           </Pressable>
         </View>
       ))}
@@ -117,6 +152,14 @@ const styles = StyleSheet.create({
 
   remove: {
     color: "red",
+  },
+
+  disabledBox: {
+    opacity: 0.6,
+  },
+
+  disabledText: {
+    color: "#9ca3af",
   },
 
   error: {

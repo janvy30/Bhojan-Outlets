@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import AddUserModal from "../../components/client/users/AddUserModal";
 import UsersFilters from "../../components/client/users/UsersFilters";
@@ -10,14 +10,16 @@ import UsersTable from "../../components/client/users/UsersTable";
 import { useAuth } from "../../context/AuthContext";
 import { useUsers } from "../../context/UsersContext";
 import api from "../../services/api";
+import { useOutlet } from "../../context/OutletContext";
+import { useBreakpoint } from "../../hooks/Usebreakpoint"
 
 const ITEMS_PER_PAGE = 6;
 
 export default function UsersScreen() {
-  const { width } = useWindowDimensions();
-  const isMobile = width < 768;
+  const { isSmallPhone, isMobile, isPhone } = useBreakpoint()
   const { userToken, loading: authLoading } = useAuth();
   const { users, refreshUsers } = useUsers();
+  const { selectedOutlet } = useOutlet();
 
   const [roles, setRoles] = useState<any[]>([]);
   const [search, setSearch] = useState("");
@@ -40,13 +42,16 @@ export default function UsersScreen() {
   };
 
   useEffect(() => {
-    if (authLoading || !userToken) {
-      return;
-    }
+  if (authLoading || !userToken || !selectedOutlet?.client_id) {
+    return;
+  }
 
-    refreshUsers();
-    fetchRoles();
-  }, [authLoading, refreshUsers, userToken]);
+  console.log("🔥 UsersScreen refetch →", selectedOutlet.client_id);
+
+  refreshUsers();
+  fetchRoles();
+
+}, [authLoading, userToken, selectedOutlet]);
 
   const mappedUsers = users.map((user: any) => ({
     id: user.user_id,
@@ -79,8 +84,11 @@ export default function UsersScreen() {
     setPage(1);
   };
 
+  const padH = isSmallPhone ? 14 : isMobile ? 16 : 20
+  const padV = isSmallPhone ? 14 : 20
+
   return (
-    <View style={[styles.container, isMobile && styles.mobileContainer]}>
+    <View style={[styles.container, { paddingHorizontal: padH, paddingTop: padV }]}>
       <UsersHeader onAddUser={() => setOpenAddModal(true)} />
 
       <UsersFilters
@@ -103,11 +111,7 @@ export default function UsersScreen() {
         itemsPerPage={ITEMS_PER_PAGE}
       />
 
-      <UsersPagination
-        page={page}
-        setPage={setPage}
-        totalPages={totalPages}
-      />
+      <UsersPagination page={page} setPage={setPage} totalPages={totalPages} />
 
       <AddUserModal
         visible={openAddModal}
@@ -115,16 +119,13 @@ export default function UsersScreen() {
         onUserCreated={handleUserCreated}
       />
     </View>
-  );
+  )
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
     backgroundColor: "#f5f6fa",
+    paddingBottom: 20,
   },
-  mobileContainer: {
-    padding: 16,
-  },
-});
+})

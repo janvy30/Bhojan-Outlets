@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, Pressable, StyleSheet, Alert } from "react-native";
 import * as DocumentPicker from "../../native/documentPicker";
 
 export default function FileUpload({
@@ -6,8 +6,31 @@ export default function FileUpload({
   value,
   onChange,
   error,
+  disabled = false,
 }: any) {
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "application/pdf",
+  ];
+
+  const isValidFile = (file: any) => {
+    const fileName = file.name?.toLowerCase() || "";
+
+    return (
+      allowedTypes.includes(file.mimeType || file.type) ||
+      fileName.endsWith(".jpg") ||
+      fileName.endsWith(".jpeg") ||
+      fileName.endsWith(".png") ||
+      fileName.endsWith(".pdf")
+    );
+  };
+
   const handlePickFile = async () => {
+    if (disabled) return;
+
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: "*/*",
@@ -16,7 +39,15 @@ export default function FileUpload({
       if (result.canceled) return;
 
       const file = result.assets?.[0];
-      if (file) onChange(file);
+
+      if (file) {
+        if (!isValidFile(file)) {
+          Alert.alert("Invalid File", "Only JPG, JPEG, PNG, and PDF files are allowed");
+          return;
+        }
+
+        onChange(file);
+      }
     } catch (err) {
       console.log("File pick error:", err);
     }
@@ -35,6 +66,7 @@ export default function FileUpload({
           styles.uploadBox,
           value && styles.uploadBoxActive,
           error && styles.errorBorder,
+          disabled && styles.disabledBox,
         ]}
         onPress={handlePickFile}
       >
@@ -54,14 +86,14 @@ export default function FileUpload({
         )}
       </Pressable>
 
-      {/* REMOVE BUTTON */}
       {value ? (
-        <Pressable onPress={handleRemove}>
-          <Text style={styles.removeText}>Remove file</Text>
+        <Pressable onPress={disabled ? undefined : handleRemove}>
+          <Text style={[styles.removeText, disabled && styles.disabledText]}>
+            Remove file
+          </Text>
         </Pressable>
       ) : null}
 
-      {/* ERROR */}
       {error && <Text style={styles.errorText}>{error}</Text>}
     </View>
   );
@@ -81,7 +113,7 @@ const styles = StyleSheet.create({
   uploadBox: {
     borderWidth: 1.5,
     borderColor: "#ccc",
-    borderStyle: "dashed", //   makes it look like upload zone
+    borderStyle: "dashed",
     borderRadius: 10,
     paddingVertical: 20,
     alignItems: "center",
@@ -128,6 +160,14 @@ const styles = StyleSheet.create({
     color: "red",
     marginTop: 6,
     fontSize: 12,
+  },
+
+  disabledBox: {
+    opacity: 0.6,
+  },
+
+  disabledText: {
+    color: "#9ca3af",
   },
 
   errorText: {

@@ -39,21 +39,19 @@ export const getClients = async (params?: {
   console.log("[API_CALL] dashboardService.getClients:start", query);
 
   try {
-    const response = await api.get("/admin/clients", {
-      params: query,
-    });
+    const response = await api.get("/dashboard/clients", { params: query });
 
     const payload = {
-      clients: response.data.data || [],
-      total: response.data.total || 0,
-      page: response.data.page || 1,
-      limit: response.data.limit || query.limit,
+      clients: response.data?.data || [],
+      total:   response.data?.total || 0,
+      page:    response.data?.page  || 1,
+      limit:   response.data?.limit || query.limit,
     };
 
     console.log("[API_CALL] dashboardService.getClients:success", {
       count: payload.clients.length,
       total: payload.total,
-      page: payload.page,
+      page:  payload.page,
       limit: payload.limit,
     });
 
@@ -138,4 +136,14 @@ export const updateClient = async (
     });
     throw error;
   }
+};
+
+export const getRecentActivity = async (outletId: string) => {
+  const res = await api.get("/dashboard/activity", {
+    headers: {
+      "x-selected-outlet-id": outletId
+    }
+  });
+
+  return res.data?.data || [];
 };

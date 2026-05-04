@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import {
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -8,28 +9,28 @@ import {
   View
 } from "react-native"
 import Svg, { Polyline } from "react-native-svg"
-
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 import { useReports } from "../../../context/ReportsContext"
 
-function ChevronDownIcon() {
+function ChevronDownIcon({ size = 16 }: { size?: number }) {
   return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Polyline points="6 9 12 15 18 9" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   )
 }
 
-function ChevronUpIcon() {
+function ChevronUpIcon({ size = 16 }: { size?: number }) {
   return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Polyline points="18 15 12 9 6 15" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   )
 }
 
-function CheckIcon() {
+function CheckIcon({ size = 16 }: { size?: number }) {
   return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Polyline points="20 6 9 17 4 12" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   )
@@ -38,6 +39,7 @@ function CheckIcon() {
 export default function AddReportModal({ visible, onClose, editingReport }: any) {
 
   const { addReport, updateReport } = useReports()
+  const { isSmallPhone, isMobile, isPhone, modalWidth } = useBreakpoint()
 
   const [title, setTitle]         = useState("")
   const [createdBy, setCreatedBy] = useState("")
@@ -102,208 +104,211 @@ export default function AddReportModal({ visible, onClose, editingReport }: any)
     onClose()
   }
 
-  return (
+  // Responsive values
+  const labelSize   = isSmallPhone ? 12 : 13
+  const inputH      = isSmallPhone ? 40 : 44
+  const inputPadH   = isSmallPhone ? 10 : 12
+  const titleSize   = isSmallPhone ? 15 : 18
+  const headingMB   = isSmallPhone ? 12 : 14
+  const inputMB     = isSmallPhone ? 10 : 14
+  const btnPadH     = isSmallPhone ? 14 : 20
+  const btnPadV     = isSmallPhone ? 9  : 10
 
+   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
-        <View style={styles.modal}>
+        <View style={[styles.modal, { width: modalWidth as any, maxWidth: 520 }]}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 8 }}
+          >
+            <Text style={[styles.heading, { fontSize: titleSize, marginBottom: headingMB }]}>
+              {editingReport ? "Edit Report" : "Add New Report"}
+            </Text>
 
-          <Text style={styles.heading}>
-            {editingReport ? "Edit Report" : "Add New Report"}
-          </Text>
+            {/* Title */}
+            <Text style={[styles.label, { fontSize: labelSize }]}>Report Title</Text>
+            <TextInput
+              placeholder="Enter report title"
+              value={title}
+              onChangeText={setTitle}
+              style={[styles.input, { height: inputH, paddingHorizontal: inputPadH, marginBottom: inputMB, fontSize: labelSize }]}
+            />
 
-          <Text style={styles.label}>Report Title</Text>
-          <TextInput
-            placeholder="Enter report title"
-            value={title}
-            onChangeText={setTitle}
-            style={styles.input}
-          />
+            {/* Created By */}
+            <Text style={[styles.label, { fontSize: labelSize }]}>Created By</Text>
+            <TextInput
+              placeholder="Enter creator name"
+              value={createdBy}
+              onChangeText={setCreatedBy}
+              style={[styles.input, { height: inputH, paddingHorizontal: inputPadH, marginBottom: inputMB, fontSize: labelSize }]}
+            />
 
-          <Text style={styles.label}>Created By</Text>
-          <TextInput
-            placeholder="Enter creator name"
-            value={createdBy}
-            onChangeText={setCreatedBy}
-            style={styles.input}
-          />
+            {/* Report Type — custom dropdown */}
+            <Text style={[styles.label, { fontSize: labelSize }]}>Report Type</Text>
+            <View style={[styles.dropdownWrapper, { marginBottom: inputMB, zIndex: 500 }]}>
+              <TouchableOpacity
+                style={[styles.dropdownButton, { height: inputH, paddingHorizontal: inputPadH }]}
+                onPress={() => setOpenType(!openType)}
+              >
+                <Text style={[styles.dropdownText, { fontSize: labelSize }]}>{type}</Text>
+                {openType ? <ChevronUpIcon /> : <ChevronDownIcon />}
+              </TouchableOpacity>
 
-          <Text style={styles.label}>Report Type</Text>
-          <View style={styles.dropdownWrapper}>
+              {openType && (
+                <View style={styles.dropdown}>
+                  {types.map((item) => {
+                    const active = item === type
+                    return (
+                      <TouchableOpacity
+                        key={item}
+                        style={[styles.dropdownItem, active && styles.dropdownActive]}
+                        onPress={() => { setType(item); setOpenType(false) }}
+                      >
+                        <Text style={[styles.dropdownItemText, { fontSize: labelSize }, active && styles.dropdownActiveText]}>
+                          {item}
+                        </Text>
+                        {active && <CheckIcon />}
+                      </TouchableOpacity>
+                    )
+                  })}
+                </View>
+              )}
+            </View>
 
-            <TouchableOpacity
-              style={styles.dropdownButton}
-              onPress={() => setOpenType(!openType)}
-            >
-              <Text style={styles.dropdownText}>{type}</Text>
-              {openType ? <ChevronUpIcon /> : <ChevronDownIcon />}
-            </TouchableOpacity>
+            {/* Upload Path */}
+            <Text style={[styles.label, { fontSize: labelSize }]}>Upload Path</Text>
+            <TextInput
+              placeholder="Enter report file path"
+              value={path}
+              onChangeText={setPath}
+              style={[styles.input, { height: inputH, paddingHorizontal: inputPadH, marginBottom: inputMB, fontSize: labelSize }]}
+            />
 
-            {openType && (
-              <View style={styles.dropdown}>
-                {types.map((item) => {
-                  const active = item === type
-                  return (
-                    <TouchableOpacity
-                      key={item}
-                      style={[styles.dropdownItem, active && styles.dropdownActive]}
-                      onPress={() => { setType(item); setOpenType(false) }}
-                    >
-                      <Text style={[styles.dropdownItemText, active && styles.dropdownActiveText]}>
-                        {item}
-                      </Text>
-                      {active && <CheckIcon />}
-                    </TouchableOpacity>
-                  )
-                })}
-              </View>
-            )}
-
-          </View>
-
-          <Text style={styles.label}>Upload Path</Text>
-          <TextInput
-            placeholder="Enter report file path"
-            value={path}
-            onChangeText={setPath}
-            style={styles.input}
-          />
-
-          <View style={styles.actions}>
-            <TouchableOpacity style={styles.cancel} onPress={onClose}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.add} onPress={handleSave}>
-              <Text style={styles.addText}>
-                {editingReport ? "Update Report" : "Generate Report"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
+            {/* Actions */}
+            <View style={styles.actions}>
+              <TouchableOpacity
+                style={[styles.cancel, { paddingVertical: btnPadV, paddingHorizontal: btnPadH }]}
+                onPress={onClose}
+              >
+                <Text style={[styles.cancelText, { fontSize: labelSize }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.add, { paddingVertical: btnPadV, paddingHorizontal: btnPadH }]}
+                onPress={handleSave}
+              >
+                <Text style={[styles.addText, { fontSize: labelSize }]}>
+                  {editingReport ? "Update Report" : "Generate Report"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
-
   )
 }
 
 const styles = StyleSheet.create({
-
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
-    alignItems: "center"
+    alignItems: "center",
   },
-
   modal: {
-    width: 420,
     backgroundColor: "#fff",
     borderRadius: 16,
-    padding: 22
+    padding: 22,
+    maxHeight: "90%",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 12,
   },
-
   heading: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 14
-  },
-
-  label: {
-    fontSize: 13,
     fontWeight: "600",
     color: "#111827",
-    marginBottom: 6
   },
-
+  label: {
+    fontWeight: "600",
+    color: "#111827",
+    marginBottom: 6,
+  },
   input: {
     borderWidth: 1,
     borderColor: "#e5e7eb",
     borderRadius: 10,
-    padding: 12,
-    marginBottom: 14,
-    fontSize: 14
+    color: "#111827",
+    backgroundColor: "#F9FAFB",
   },
-
   dropdownWrapper: {
     position: "relative",
-    marginBottom: 16,
-    zIndex: 500
   },
-
   dropdownButton: {
     borderWidth: 1,
     borderColor: "#e5e7eb",
     borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#fff"
+    backgroundColor: "#F9FAFB",
   },
-
   dropdownText: {
-    fontSize: 14,
     color: "#374151",
-    fontWeight: "500"
+    fontWeight: "500",
   },
-
   dropdown: {
     position: "absolute",
-    top: 48,
+    top: 50,
     width: "100%",
     backgroundColor: "#fff",
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    elevation: 10,
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
     paddingVertical: 6,
-    zIndex: 1000
+    zIndex: 1000,
   },
-
   dropdownItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 10,
-    paddingHorizontal: 14
+    paddingHorizontal: 14,
   },
-
   dropdownItemText: {
-    fontSize: 14,
     color: "#374151",
-    fontWeight: "500"
+    fontWeight: "500",
   },
-
   dropdownActive:     { backgroundColor: "#eff6ff" },
   dropdownActiveText: { color: "#2563eb", fontWeight: "600" },
-
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: 16
+    gap: 12,
+    marginTop: 4,
   },
-
   cancel: {
-    justifyContent: "center"
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
   },
-
   cancelText: {
-    fontSize: 14
+    color: "#374151",
+    fontWeight: "500",
   },
-
   add: {
     backgroundColor: "#3b82f6",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10
+    borderRadius: 10,
   },
-
   addText: {
     color: "#fff",
-    fontWeight: "600"
-  }
-
+    fontWeight: "600",
+  },
 })

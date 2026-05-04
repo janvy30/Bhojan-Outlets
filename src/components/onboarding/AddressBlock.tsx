@@ -6,17 +6,31 @@ import MapPicker from "../inputs/MapPicker";
 import { useOnboarding } from "../../context/OnboardingContext";
 import { COUNTRIES } from "../../constants/countries";
 
-export default function AddressBlock({ mode }: any) {
-  const { form, updateField, errors } = useOnboarding();
+export default function AddressBlock({ mode, form: propForm, errors: propErrors, updateField: propUpdateField }: any) {
+  let onboarding: any = null;
+  try {
+    onboarding = useOnboarding();
+  } catch (err) {
+    onboarding = null;
+  }
+
+  const form = propForm || onboarding?.form;
+  const errors = propErrors || onboarding?.errors;
+  const updateField = propUpdateField || onboarding?.updateField;
+
+  if (!form || !updateField) {
+    throw new Error("AddressBlock requires either OnboardingContext or explicit form/updateField props");
+  }
 
   return (
     <FormGrid>
 
       {/*   REGISTERED ADDRESS */}
-      <AddressAutocomplete
+          <AddressAutocomplete
         label="Registered Address (Line 1, Line 2)"
         required
-        value={form.address_line1} // ✅ CONTROLLED INPUT (IMPORTANT)
+        value={form.address_line1}
+        onChange={(text: string) => updateField("address_line1", text)}
         onSelect={(data: any) => {
           updateField("address_line1", data.address);
           updateField("city", data.city);
@@ -84,6 +98,8 @@ export default function AddressBlock({ mode }: any) {
       {/*   GOOGLE MAP LOCATION */}
       <MapPicker
         label="Google Maps Location (Latitude & Longitude)"
+        latitude={form.google_latitude}
+        longitude={form.google_longitude}
         onSelect={(lat: number, lng: number) => {
           updateField("google_latitude", lat);
           updateField("google_longitude", lng);

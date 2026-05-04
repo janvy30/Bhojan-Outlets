@@ -1,82 +1,150 @@
-import { StyleSheet, View, useWindowDimensions } from "react-native"
+import { StyleSheet, View, ActivityIndicator } from "react-native"
+import { useEffect, useState } from "react"
+
 import StatsCard from "./StatsCard"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
+
+import API from "../../../services/api"
+import { getAccessToken } from "../../../utils/storage"
+import { getSelectedOutlet } from "../../../utils/outletStore"
+
+type Stats = {
+  total: number
+  active: number
+  inactive: number
+}
 
 export default function DashboardStats() {
-  const { width } = useWindowDimensions()
-  const isMobile = width < 768
+  const { isSmallPhone, isPhone, isTablet } = useBreakpoint()
+
+  const [stats, setStats] = useState<Stats>({
+    total: 0,
+    active: 0,
+    inactive: 0,
+  })
+
+  const [loading, setLoading] = useState(true)
+
+  // TRACK CURRENT OUTLET
+  const [selectedOutlet, setSelectedOutlet] = useState(getSelectedOutlet())
+
+  // LISTEN FOR OUTLET CHANGE
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const latest = getSelectedOutlet()
+
+      if (latest?.client_id !== selectedOutlet?.client_id) {
+        console.log("🔄 Outlet changed → refetch stats")
+        setSelectedOutlet(latest)
+      }
+    }, 500)
+
+    return () => clearInterval(interval)
+  }, [selectedOutlet])
+
+  // FETCH STATS WHEN OUTLET CHANGES
+  useEffect(() => {
+    if (!selectedOutlet?.client_id) return
+
+    const fetchStats = async () => {
+      try {
+        const token = await getAccessToken()
+
+        if (!token) {
+          console.log("⛔ No token yet, skipping stats call")
+          return
+        }
+
+        setLoading(true)
+
+        const res = await API.get("/users/stats")
+
+        if (res?.data?.data) {
+          setStats(res.data.data)
+        }
+      } catch (err) {
+        console.error("DashboardStats ERROR:", err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchStats()
+  }, [selectedOutlet])
+
+  /**
+   * Layout logic
+   */
+  const gap = isSmallPhone ? 8 : isPhone ? 10 : isTablet ? 12 : 14
+
+  const cardStyle = isPhone
+    ? { width: "48%" as const }
+    : { flex: 1 }
+
+  /**
+   * Prevent division crash
+   */
+  const activePercent =
+    stats.total > 0 ? ((stats.active / stats.total) * 100).toFixed(1) : "0"
+
+  const inactivePercent =
+    stats.total > 0 ? ((stats.inactive / stats.total) * 100).toFixed(1) : "0"
+
+  const cards = [
+    {
+      title: "Total Staff",
+      value: String(stats.total),
+      subtitle: "All users",
+      color: "#2563eb",
+      icon: "users" as const,
+    },
+    {
+      title: "Active Users",
+      value: String(stats.active),
+      subtitle: `${activePercent}% active`,
+      color: "#16a34a",
+      icon: "user-check" as const,
+    },
+    {
+      title: "Inactive Users",
+      value: String(stats.inactive),
+      subtitle: `${inactivePercent}% inactive`,
+      color: "#ef4444",
+      icon: "user-x" as const,
+    },
+  ]
+
+  if (loading) {
+    return (
+      <View style={[styles.loaderWrap, { marginBottom: 16 }]}>
+        <ActivityIndicator size="small" />
+      </View>
+    )
+  }
 
   return (
-    <View style={[styles.row, isMobile && styles.rowMobile]}>
-
-      <View style={[styles.cardWrap, isMobile && styles.cardWrapMobile]}>
-        <StatsCard
-          title="Total Staff"
-          value="24"
-          subtitle="+ 13 this month"
-          color="#2563eb"
-          icon="users"
-        />
-      </View>
-
-      <View style={[styles.cardWrap, isMobile && styles.cardWrapMobile]}>
-        <StatsCard
-          title="Active Users"
-          value="22"
-          subtitle="91.7% active"
-          color="#16a34a"
-          icon="user-check"
-        />
-      </View>
-
-      <View style={[styles.cardWrap, isMobile && styles.cardWrapMobile]}>
-        <StatsCard
-          title="Inactive Users"
-          value="2"
-          subtitle="8.3% inactive"
-          color="#ef4444"
-          icon="user-x"
-        />
-      </View>
-
-      <View style={[styles.cardWrap, isMobile && styles.cardWrapMobile]}>
-        <StatsCard
-          title="Total Reports"
-          value="156"
-          subtitle="+ 12 this week"
-          color="#7c3aed"
-          icon="file-text"
-        />
-      </View>
-
+    <View style={[styles.grid, { gap, marginBottom: isPhone ? 12 : 16 }]}>
+      {cards.map((card) => (
+        <View key={card.title} style={[styles.cardWrap, cardStyle]}>
+          <StatsCard {...card} />
+        </View>
+      ))}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-
-  // Desktop: single row
-  row: {
+  grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 24,
+    justifyContent: "space-between",
   },
-
-  // Mobile: wrap into 2x2 grid
-  rowMobile: {
-    gap: 10,
-  },
-
-  // Desktop: each card takes equal space
   cardWrap: {
-    flex: 1,
-    minWidth: 150,
+    width: "100%",
   },
-
-  // Mobile: 2 per row (account for gap)
-  cardWrapMobile: {
-    flex: undefined,
-    width: "47.5%",
+  loaderWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 20,
   },
-
 })

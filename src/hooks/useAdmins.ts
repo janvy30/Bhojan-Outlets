@@ -101,56 +101,50 @@ export const useAdmins = () => {
     };
   }, [fetchAdmins, userToken]);
 
+  // Re-throws so manage-admins.tsx can show a toast instead of a native Alert
   const createAdmin = async (
     payload: CreateAdminPayload,
     onSuccess?: () => void
   ) => {
-    if (!userToken) {
-      return;
-    }
+    if (!userToken) return;
 
     setSubmitting(true);
-
     try {
       await createSuperAdminAPI(payload, userToken);
       await fetchAdmins();
       onSuccess?.();
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to create admin");
+      throw error; // propagate to manage-admins.tsx for toast display
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Re-throws so manage-admins.tsx can show a toast instead of a native Alert
   const updateAdmin = async (
     id: string,
     payload: UpdateAdminPayload,
     onSuccess?: () => void
   ) => {
-    if (!userToken) {
-      return;
-    }
+    if (!userToken) return;
 
     setSubmitting(true);
-
     try {
       await updateSuperAdminAPI(id, payload, userToken);
       await fetchAdmins();
       onSuccess?.();
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to update admin");
+      throw error; // propagate to manage-admins.tsx for toast display
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Keeps Alert.alert — no uniqueness concern on delete
   const deleteAdmin = async (id: string, onSuccess?: () => void) => {
-    if (!userToken) {
-      return;
-    }
+    if (!userToken) return;
 
     setSubmitting(true);
-
     try {
       await deleteSuperAdminAPI(id, userToken);
       await fetchAdmins();
@@ -162,13 +156,11 @@ export const useAdmins = () => {
     }
   };
 
+  // Keeps Alert.alert — no uniqueness concern on toggle
   const toggleAdminStatus = async (id: string) => {
-    if (!userToken) {
-      return;
-    }
+    if (!userToken) return;
 
     setSubmitting(true);
-
     try {
       await toggleAdminStatusAPI(id, userToken);
       await fetchAdmins();

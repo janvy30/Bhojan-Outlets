@@ -23,33 +23,19 @@ export default function Dropdown({
   error,
   loading = false,
   disabled = false,
-}: {
-  label: string;
-  options: any[];
-  value: any;
-  onChange: (val: any) => void;
-  required?: boolean;
-  error?: string;
-  loading?: boolean;
-  disabled?: boolean;
-}) {
+}: any) {
   const { setOverlay } = useOverlay();
   const ref = useRef<any>(null);
 
-  //   NORMALIZE OPTIONS (THIS IS THE REAL FIX)
   const normalizedOptions: Option[] = useMemo(() => {
     return (options || [])
       .map((o) => {
-        // already correct
         if (o && typeof o === "object" && o.label && o.value) {
           return o;
         }
-
-        // string fallback (legacy support)
         if (typeof o === "string") {
           return { label: o, value: o };
         }
-
         return null;
       })
       .filter(Boolean) as Option[];
@@ -58,55 +44,64 @@ export default function Dropdown({
   const openDropdown = () => {
     if (!ref.current) return;
 
-    ref.current.measureInWindow(
-      (x: number, y: number, width: number, height: number) => {
-        setOverlay(
-          <OverlayUI
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            options={normalizedOptions}
-            onChange={onChange}
-            close={() => setOverlay(null)}
-            disabled={disabled}
-          />
-        );
-      }
-    );
+    ref.current.measureInWindow((x, y, width, height) => {
+      setOverlay(
+        <OverlayUI
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          options={normalizedOptions}
+          onChange={onChange}
+          close={() => setOverlay(null)}
+          disabled={disabled}
+        />
+      );
+    });
   };
 
-  //   SAFE LABEL FIND
   const selectedLabel =
     normalizedOptions.find((o) => o.value === value)?.label;
 
   return (
     <View>
+
+      {/* LABEL */}
       <Text style={styles.label}>
-        {label} {required && "*"}
+        {label}
+        {required ? <Text> *</Text> : null}
       </Text>
 
+      {/* DROPDOWN */}
       <Pressable
         ref={ref}
         style={[
-       styles.input,
-       error && styles.inputError,
-       disabled && { backgroundColor: "#f3f4f6", opacity: 0.6 }, 
-      ]}
-      onPress={disabled ? undefined : openDropdown} 
-     >
+          styles.input,
+          error ? styles.inputError : null,
+          disabled ? { backgroundColor: "#f3f4f6", opacity: 0.6 } : null,
+        ]}
+        onPress={disabled ? undefined : openDropdown}
+      >
         <Text style={{ flex: 1, color: value ? "#000" : "#999" }}>
-          {loading ? "Loading..." : selectedLabel || "Select option"}
+          {loading
+            ? "Loading..."
+            : (selectedLabel || "Select option")}
         </Text>
+
         <Text style={styles.icon}>▼</Text>
       </Pressable>
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {/* ERROR */}
+      {error ? (
+        <Text style={styles.errorText}>{error}</Text>
+      ) : null}
+
     </View>
   );
 }
 
-/*   OVERLAY */
+/* ================= OVERLAY ================= */
+
 function OverlayUI({
   x,
   y,
@@ -116,19 +111,9 @@ function OverlayUI({
   onChange,
   close,
   disabled,
-}: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  options: Option[];
-  onChange: (val: any) => void;
-  close: () => void;
-   disabled?: boolean;
-}) {
+}: any) {
   const [search, setSearch] = useState("");
 
-  //   BULLETPROOF FILTER
   const filtered = useMemo(() => {
     return (options || []).filter((o) => {
       if (!o || !o.label) return false;
@@ -142,12 +127,9 @@ function OverlayUI({
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
-      
+
       {/* BACKDROP */}
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={close}
-      />
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} />
 
       {/* PANEL */}
       <View
@@ -163,7 +145,7 @@ function OverlayUI({
       >
         <TextInput
           placeholder="Search..."
-          value={search}
+          value={search || ""}
           onChangeText={setSearch}
           style={styles.search}
           autoFocus
@@ -172,19 +154,19 @@ function OverlayUI({
         <FlatList
           data={filtered}
           keyExtractor={(item, index) =>
-            item?.value ? item.value.toString() : index.toString()
+            item?.value ? String(item.value) : String(index)
           }
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <Pressable
               style={styles.item}
               onPress={() => {
-                if (disabled) return; 
+                if (disabled) return;
                 onChange(item.value);
                 close();
               }}
             >
-              <Text>{item.label}</Text>
+              <Text>{String(item.label)}</Text>
             </Pressable>
           )}
         />

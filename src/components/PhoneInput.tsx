@@ -11,13 +11,13 @@ import { useState, useRef, useEffect } from "react";
 import { useOverlay } from "../context/OverlayProvider";
 import { COUNTRIES } from "../constants/countries";
 
-/*   DEFAULT INDIA */
+/* DEFAULT INDIA */
 const DEFAULT_COUNTRY =
   COUNTRIES.find((c) => c.code === "IN") ||
   COUNTRIES.find((c) => c.dial === "+91") ||
   COUNTRIES[0];
 
-  export default function PhoneInput({
+export default function PhoneInput({
   label,
   value,
   onChange,
@@ -27,12 +27,11 @@ const DEFAULT_COUNTRY =
   ...rest
 }: any) {
   const { setOverlay } = useOverlay();
-
   const ref = useRef<any>(null);
 
   const [selected, setSelected] = useState(DEFAULT_COUNTRY);
 
-  /*   SYNC WITH VALUE */
+  /* SYNC VALUE */
   useEffect(() => {
     if (!value) {
       setSelected(DEFAULT_COUNTRY);
@@ -43,12 +42,10 @@ const DEFAULT_COUNTRY =
       value.startsWith(c.dial)
     );
 
-    if (found) {
-      setSelected(found);
-    }
+    if (found) setSelected(found);
   }, [value]);
 
-  const number = value?.replace(selected.dial, "") || "";
+  const number = value ? value.replace(selected.dial, "") : "";
 
   const isValidLength =
     number.length >= selected.minLength &&
@@ -56,14 +53,13 @@ const DEFAULT_COUNTRY =
 
   const handleNumberChange = (num: string) => {
     if (!editable) return;
+
     let clean = num.replace(/[^0-9]/g, "");
 
-  //  LIMIT based on selected country
     if (clean.length > selected.maxLength) {
       clean = clean.slice(0, selected.maxLength);
     }
 
-  // Store FULL number with dial code
     onChange(selected.dial + clean, selected);
   };
 
@@ -76,19 +72,12 @@ const DEFAULT_COUNTRY =
       return;
     }
 
-    ref.current.measureInWindow(
-      (x: number, y: number, width: number, height: number) => {
-        renderOverlay(x, y, width, height);
-      }
-    );
+    ref.current.measureInWindow((x, y, width, height) => {
+      renderOverlay(x, y, width, height);
+    });
   };
 
-  const renderOverlay = (
-    left: number,
-    top: number,
-    width: number,
-    height: number
-  ) => {
+  const renderOverlay = (left: number, top: number, width: number, height: number) => {
     setOverlay(
       <CountryOverlay
         left={left}
@@ -107,57 +96,66 @@ const DEFAULT_COUNTRY =
 
   return (
     <View>
-      {/* ✅ SAFE LABEL */}
-      {label && (
-        <Text style={styles.label}>
-          {label} {required && "*"}
-        </Text>
-      )}
 
+      {/* LABEL */}
+      {label ? (
+        <Text style={styles.label}>
+          {label}
+          {required ? <Text> *</Text> : null}
+        </Text>
+      ) : null}
+
+      {/* INPUT */}
       <View
         ref={ref}
         style={[
           styles.container,
-          error && styles.inputError,
-          !editable && { backgroundColor: "#f3f4f6" }
+          error ? styles.inputError : null,
+          !editable ? styles.disabled : null,
         ]}
       >
         <Pressable
           style={[
             styles.codeBox,
-            !editable && { opacity: 0.5 }
-        ]}
-        onPress={editable ? openDropdown : undefined}
-      >
+            !editable ? styles.disabledCode : null,
+          ]}
+          onPress={editable ? openDropdown : undefined}
+        >
           <Text>{selected.dial}</Text>
         </Pressable>
 
         <TextInput
-          value={number}
+          value={number || ""}
           onChangeText={editable ? handleNumberChange : undefined}
           editable={editable}
           keyboardType="numeric"
           style={styles.input}
           placeholder="Enter number"
           returnKeyType="done"
-          onSubmitEditing={rest?.onSubmitEditing} 
+          onSubmitEditing={rest?.onSubmitEditing}
         />
       </View>
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
-      {!isValidLength && number.length > 0 && (
+      {/* ERROR */}
+      {error ? (
+        <Text style={styles.errorText}>{error}</Text>
+      ) : null}
+
+      {/* VALIDATION */}
+      {!isValidLength && number.length > 0 ? (
         <Text style={styles.errorText}>
           Number must be {selected.minLength}
           {selected.minLength !== selected.maxLength
             ? `-${selected.maxLength}`
             : ""} digits
         </Text>
-      )}
+      ) : null}
+
     </View>
   );
 }
 
-/*   CLEAN OVERLAY */
+/* OVERLAY */
 function CountryOverlay({
   left,
   top,
@@ -176,11 +174,9 @@ function CountryOverlay({
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
-      
-      {/* BACKDROP */}
+
       <Pressable style={StyleSheet.absoluteFill} onPress={close} />
 
-      {/* PANEL */}
       <View
         style={[
           styles.panel,
@@ -194,7 +190,7 @@ function CountryOverlay({
       >
         <TextInput
           placeholder="Search country..."
-          value={search}
+          value={search || ""}
           onChangeText={setSearch}
           style={styles.search}
           autoFocus
@@ -210,9 +206,7 @@ function CountryOverlay({
               style={styles.item}
               onPress={() => onSelect(item)}
             >
-              <Text>
-                {item.name} ({item.dial})
-              </Text>
+              <Text>{item.name} ({item.dial})</Text>
             </Pressable>
           )}
         />
@@ -252,6 +246,14 @@ const styles = StyleSheet.create({
     backgroundColor: "#eee",
   },
 
+  disabledCode: {
+    opacity: 0.5,
+  },
+
+  disabled: {
+    backgroundColor: "#f3f4f6",
+  },
+
   input: {
     flex: 1,
     padding: 10,
@@ -259,8 +261,8 @@ const styles = StyleSheet.create({
 
   overlay: {
     ...StyleSheet.absoluteFillObject,
-     zIndex: 9999,
-     elevation: 9999
+    zIndex: 9999,
+    elevation: 9999,
   },
 
   panel: {

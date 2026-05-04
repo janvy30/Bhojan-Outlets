@@ -1,72 +1,57 @@
-import { View, TextInput, FlatList, Pressable, Text } from "react-native";
-import { useState } from "react";
+import { View, TextInput, Text } from "react-native";
+import { useEffect, useState } from "react";
 
 export default function AddressAutocomplete({
   label,
   required,
+  value,
   onSelect,
   error,
+  disabled,
 }: any) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<any[]>([]);
+  const [query, setQuery] = useState(value || "");
+
+  useEffect(() => {
+    setQuery(value || "");
+  }, [value]);
 
   return (
     <View>
-      {/* ✅ LABEL FIX */}
+
+      {/* LABEL */}
       <Text style={{ marginBottom: 5 }}>
-        {label} {required && "*"}
+        {label}
+        {required ? <Text> *</Text> : null}
       </Text>
 
+      {/* INPUT */}
       <TextInput
-        placeholder="Search address..."
-        value={query}
+        placeholder="Enter address"
+        value={query || ""}
+        editable={!disabled}
         onChangeText={(text) => {
           setQuery(text);
 
-          // mock
-          setResults([
-            {
-              address: text,
-              city: "Auto City",
-              state: "Auto State",
-              pin: "000000",
-              lat: 12.97,
-              lng: 77.59,
-            },
-          ]);
+          onSelect({
+            address: text,
+          });
         }}
         style={{
           borderWidth: 1,
           borderColor: error ? "red" : "#ccc",
           padding: 10,
           borderRadius: 8,
+          backgroundColor: disabled ? "#E5E7EB" : "#fff",
         }}
       />
 
-      {error && (
+      {/* ERROR */}
+      {error ? (
         <Text style={{ color: "red", fontSize: 12 }}>
           {error}
         </Text>
-      )}
+      ) : null}
 
-      {results.length > 0 && (
-        <FlatList
-          data={results}
-          keyExtractor={(_, i) => i.toString()}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => {
-                onSelect(item);
-                setQuery(item.address);
-                setResults([]);
-              }}
-              style={{ padding: 10 }}
-            >
-              <Text>{item.address}</Text>
-            </Pressable>
-          )}
-        />
-      )}
     </View>
   );
 }

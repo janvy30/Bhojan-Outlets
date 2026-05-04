@@ -101,8 +101,10 @@ export default function CaptainDashboard({ navigation }) {
       }
 
       const data = json.data || {};
+      const modules = Object.keys(data);
+      
       setPermissions(data);
-      setMenu(["Overview", ...Object.keys(data)]);
+      setMenu(["Overview", ...modules]);
     } catch (err) {
       console.log("LOAD ERROR:", err);
     }
@@ -113,11 +115,21 @@ export default function CaptainDashboard({ navigation }) {
     loadPermissions();
   }, []);
 
-  const renderScreen = () => (
-    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-      <Text style={{ fontSize: 20 }}>{activeScreen} Screen</Text>
-    </View>
-  );
+  /* ================= SCREEN ================= */
+
+  const renderScreen = () => {
+    if (activeScreen === "Order Management") {
+      return <OrderModule />;
+    }
+
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <Text style={{ fontSize: 20 }}>
+          {activeScreen} Screen
+        </Text>
+      </View>
+    );
+  };
 
   return (
     <View style={{ flex: 1 }}>

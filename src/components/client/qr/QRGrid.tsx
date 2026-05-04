@@ -1,25 +1,51 @@
-import { StyleSheet, View, useWindowDimensions } from "react-native"
-import { useQRCodes } from "../../../context/QRCodesContext"
+import { StyleSheet, View, Text } from "react-native"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 import QRCard from "./QRCard"
 
-export default function QRGrid() {
-  const { qrs } = useQRCodes()
-  const { width } = useWindowDimensions()   // ← add this
-  const isMobile = width < 768              // ← add this
-  const isTablet = width >= 768 && width < 1024  // ← add this
+export default function QRGrid({ qrs = [], onRefresh }: any) {
+  const {
+    isSmallPhone,
+    isMobile,
+    isLargePhone,
+    isFoldable,
+    isTablet,
+    isLargeTablet,
+  } = useBreakpoint()
+
+  /**
+   * Card width per breakpoint:
+   * (UNCHANGED — DO NOT TOUCH)
+   */
+  const getCardWidth = () => {
+    if (isSmallPhone) return "100%"
+    if (isMobile) return "100%"
+    if (isFoldable) return "47.5%"
+    if (isLargePhone) return "100%"
+    if (isTablet) return "47.5%"
+    if (isLargeTablet) return "31%"
+    return "31%"
+  }
+
+  const cardWidth = getCardWidth()
+  const gap = isSmallPhone ? 12 : isMobile ? 14 : isTablet ? 16 : 20
+
+  // 🔥 EMPTY STATE (clean)
+  if (!qrs || qrs.length === 0) {
+    return (
+      <View style={{ padding: 20 }}>
+        <Text>No QR Codes found</Text>
+      </View>
+    )
+  }
 
   return (
-    <View style={styles.grid}>
-      {qrs.map((qr: any) => (
+    <View style={[styles.grid, { gap }]}>
+      {qrs.map((qr: any, index: number) => (
         <View
-          key={qr.id}
-          style={[
-            styles.cardWrap,
-            isMobile && styles.cardWrapMobile,
-            isTablet && styles.cardWrapTablet,
-          ]}
+          key={`${qr.id}-${qr.fileName}-${index}`}
+          style={[styles.cardWrap, { width: cardWidth }]}
         >
-          <QRCard qr={qr} />
+          <QRCard qr={qr} onRefresh={onRefresh} />
         </View>
       ))}
     </View>
@@ -30,18 +56,6 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 20,
   },
-  // Desktop: 3 per row (~31% each accounting for gap)
-  cardWrap: {
-    width: "31%",
-  },
-  // Tablet: 2 per row
-  cardWrapTablet: {
-    width: "47%",
-  },
-  // Mobile: full width
-  cardWrapMobile: {
-    width: "100%",
-  },
+  cardWrap: {},
 })

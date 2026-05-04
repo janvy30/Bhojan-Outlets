@@ -13,7 +13,7 @@
 
 import React from 'react';
 import { ScrollView, TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { COLORS } from '../../../theme/colors';
+import { COLORS } from '../theme/colors';
 
 interface CategoryTabsProps {
   categories: string[];

@@ -52,6 +52,8 @@ export const routeAliasMap: Record<string, string> = {
   ClientDashboard: "ClientDashboard",
   "/client/outlets": "ClientOutlets",
   ClientOutlets: "ClientOutlets",
+  "/client/outlet-onboarding": "OutletOnboarding",
+  OutletOnboarding: "OutletOnboarding",
   "/client/users": "ClientUsers",
   ClientUsers: "ClientUsers",
   "/client/reports": "ClientReports",
@@ -79,6 +81,8 @@ export const routeAliasMap: Record<string, string> = {
   Profile: "Profile",
   "/settings": "Settings",
   Settings: "Settings",
+  "/admin/inactive-plans": "AdminInactivePlans",
+  AdminInactivePlans: "AdminInactivePlans",
 };
 
 const routePathMap: Record<string, string> = {
@@ -94,6 +98,7 @@ const routePathMap: Record<string, string> = {
   SavedDrafts: "/admin/saved-drafts",
   ClientDashboard: "/client/dashboard",
   ClientOutlets: "/client/outlets",
+  OutletOnboarding: "/client/outlet-onboarding",
   ClientUsers: "/client/users",
   ClientReports: "/client/reports",
   ClientQr: "/client/qr",

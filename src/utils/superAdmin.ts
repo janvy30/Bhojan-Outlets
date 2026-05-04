@@ -1,4 +1,4 @@
-import { RUNTIME_ENV } from "../config/runtime-env";
+import { RUNTIME_ENV } from "../config/runtime-env.web";
 
 export const isSuperAdminIdentifier = (identifier: string) => {
   if (!identifier) return false;

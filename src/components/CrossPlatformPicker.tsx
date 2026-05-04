@@ -1,16 +1,16 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Modal, FlatList } from 'react-native';
-import { COLORS } from '../../../theme/colors';
+import { COLORS } from '../theme/colors';
 
 interface PickerOption {
   label: string;
-  value: string | null;
+  value: number | null;
 }
 
 interface CrossPlatformPickerProps {
-  selectedValue: string | null;
+  selectedValue: number | null;
   options: PickerOption[];
-  onValueChange: (value: string | null) => void;
+  onValueChange: (value: number | null) => void;
   placeholder?: string;
 }
 
@@ -27,10 +27,10 @@ export default function CrossPlatformPicker({
     return (
       <View>
         <select
-          value={selectedValue != null ? String(selectedValue) : ''}
+          value={selectedValue ?? ''}
           onChange={(e: any) => {
-            const raw: string = e?.target?.value ?? '';
-            onValueChange(raw !== '' ? raw : null);
+            const val = e.target.value ? Number(e.target.value) : null;
+            onValueChange(val);
           }}
           style={{
             height: 32,
@@ -45,7 +45,7 @@ export default function CrossPlatformPicker({
         >
           <option value="">{placeholder}</option>
           {options.map(o => (
-            <option key={String(o.value)} value={o.value != null ? String(o.value) : ''}>{o.label}</option>
+            <option key={String(o.value)} value={o.value ?? ''}>{o.label}</option>
           ))}
         </select>
       </View>
