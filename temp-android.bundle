@@ -112487,7 +112487,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
         routes: [{
           name: params.screen,
           params: params.params,
-          // @ts-expect-error this is fine 🔥
+          // @ts-expect-error this is fine      
           state: params.screen ? _getStateFromParams(params.params) : undefined
         }]
       };
@@ -112551,11 +112551,11 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
     return {
       href: href != null ? href : "android" === 'web' && screen != null ? getPathFromStateHelper({
         routes: [{
-          // @ts-expect-error this is fine 🔥
+          // @ts-expect-error this is fine      
           name: screen,
-          // @ts-expect-error this is fine 🔥
+          // @ts-expect-error this is fine      
           params: params,
-          // @ts-expect-error this is fine 🔥
+          // @ts-expect-error this is fine      
           state: _getStateFromParams(params)
         }]
       }, options == null ? void 0 : options.config) : undefined,
@@ -147032,9 +147032,9 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
       loadConfig = _useRewards.loadConfig,
       loading = _useRewards.loading;
 
-    // 🔥 LOAD DATA WHEN SCREEN OPENS
+    //       LOAD DATA WHEN SCREEN OPENS
     (0, _react.useEffect)(function () {
-      loadConfig("CLIENT_ID_HERE"); // ⚠️ replace with real client id
+      loadConfig("CLIENT_ID_HERE"); //  replace with real client id
     }, []);
     return /*#__PURE__*/(0, _jsxRuntime.jsxs)(_reactNative.View, {
       style: styles.container,
@@ -147325,7 +147325,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
   function RewardsProvider(_ref) {
     var children = _ref.children;
     var _useAuth = (0, _$$_REQUIRE(_dependencyMap[5], "./AuthContext").useAuth)(),
-      user = _useAuth.user; // ✅ SINGLE SOURCE OF TRUTH
+      user = _useAuth.user; //  SINGLE SOURCE OF TRUTH
 
     var _useState = (0, _react.useState)(null),
       _useState2 = (0, _slicedToArray2.default)(_useState, 2),
@@ -147337,11 +147337,11 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
       setLoading = _useState4[1];
 
     /* ============================================================
-       🔥 GET CLIENT ID FROM AUTH
+        GET CLIENT ID FROM AUTH
     ============================================================ */
     var getClientId = function getClientId() {
       var id = user == null ? void 0 : user.client_id;
-      console.log("🔥 CLIENT_ID FROM AUTH:", id);
+      console.log(" CLIENT_ID FROM AUTH:", id);
       if (!id) {
         throw new Error("Client ID missing from AuthContext");
       }
@@ -147349,7 +147349,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
     };
 
     /* ============================================================
-       🔥 LOAD CONFIG FROM DB
+        LOAD CONFIG FROM DB
     ============================================================ */
     var loadConfig = /*#__PURE__*/function () {
       var _ref2 = (0, _asyncToGenerator2.default)(function* () {
@@ -147381,7 +147381,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
     }();
 
     /* ============================================================
-       🔥 SAVE CONFIG TO DB
+             SAVE CONFIG TO DB
     ============================================================ */
     var saveConfig = /*#__PURE__*/function () {
       var _ref3 = (0, _asyncToGenerator2.default)(function* (payload) {
@@ -147440,7 +147440,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
   });
 
   /* ============================================================
-     🔥 SAVE REWARD CONFIG
+           SAVE REWARD CONFIG
   ============================================================ */
 
   var saveRewardConfig = exports.saveRewardConfig = /*#__PURE__*/function () {
@@ -147462,7 +147462,7 @@ __d(function (global, _$$_REQUIRE, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, e
   }();
 
   /* ============================================================
-     🔥 GET REWARD CONFIG
+           GET REWARD CONFIG
   ============================================================ */
 
   var getRewardConfig = exports.getRewardConfig = /*#__PURE__*/function () {

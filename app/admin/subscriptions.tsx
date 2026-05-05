@@ -251,7 +251,7 @@ export default function SubscriptionsScreen({ navigation }: any) {
         )}
 
         {filteredPlans
-  .filter((p) => p && p.plan_id)   // 🔥 THIS LINE IS CRITICAL
+  .filter((p) => p && p.plan_id)   //       THIS LINE IS CRITICAL
   .map((plan) => {
 
     let pricing = calculatePlanPrice(plan, selectedCycle);

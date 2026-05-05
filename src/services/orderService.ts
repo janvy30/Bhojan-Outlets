@@ -42,7 +42,7 @@ export interface OngoingOrder {
  *          COUNT(oi.id) AS item_count
  *   FROM bbs.orders o
  *   LEFT JOIN bbs.tables t ON o.table_id = t.id
- *   LEFT JOIN public.customers c ON o.customer_id = c.customer_id
+ *   LEFT JOIN bbs.customers c ON o.customer_id = c.customer_id
  *   LEFT JOIN bbs.order_items oi ON o.order_id = oi.order_id
  *   WHERE o.status = 'OPEN'
  *   GROUP BY o.order_id, t.table_number, c.name, c.mobile
