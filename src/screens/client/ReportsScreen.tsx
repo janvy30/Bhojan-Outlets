@@ -4,7 +4,7 @@ import AddReportModal from "../../components/client/reports/AddReportModal"
 import ReportsGrid from "../../components/client/reports/ReportsGrid"
 import ReportsToolbar from "../../components/client/reports/ReportsToolbar"
 import { useReports } from "../../context/ReportsContext"
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 
 export default function ReportsScreen() {
   const { isSmallPhone, isMobile, isPhone, isTablet, spacing } = useBreakpoint()
