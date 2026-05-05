@@ -38,8 +38,9 @@ export const OnboardingProvider = ({ children }: any) => {
     date_of_joining: "",
 
     // ===== OUTLET =====
-    number_of_outlets: "",
-    outlet_type: "",
+    max_outlets_allowed: "",
+    outlet_type: [],
+    seating_type: [],
     seating_enabled: "",
     table_management_enabled: "",
     number_of_tables: "",
@@ -59,8 +60,8 @@ export const OnboardingProvider = ({ children }: any) => {
     subscription_start_date: "",
     subscription_end_date: "",
     billing_cycle: "",
-    base_price: "",          
-    final_price: "",         
+    base_price: "",
+    final_price: "",
     discount_percentage: "",
 
     // ===== PAYMENT =====
@@ -117,15 +118,73 @@ export const OnboardingProvider = ({ children }: any) => {
 
   // UPDATE FIELD (SMART HANDLING)
   const updateField = (key: string, value: any) => {
+
+    console.log("UPDATE FIELD:", key, value);
     let updatedValue = value;
 
-    // Handle modules and roles 
-    if (key === "enabled_modules" || key === "roles") {
-      if (typeof value === "string") {
-        updatedValue = value
+    const yesNoKeys = [
+      "agreement_accepted",
+      "role_assignment_enabled",
+      "invoice_generation_required",
+      "seating_enabled",
+      "table_management_enabled",
+      "floors_enabled",
+      "kds_required",
+    ];
+
+    if (updatedValue === null || updatedValue === undefined) {
+      if (key === "enabled_modules" || key === "roles" || key === "kyc_documents") {
+        updatedValue = [];
+      } else if (yesNoKeys.includes(key)) {
+        updatedValue = "No";
+      } else {
+        updatedValue = "";
+      }
+    }
+
+    if (yesNoKeys.includes(key)) {
+      updatedValue =
+        updatedValue === true ||
+        String(updatedValue).toLowerCase() === "yes" ||
+        String(updatedValue).toLowerCase() === "true"
+          ? "Yes"
+          : "No";
+    }
+
+    // Handle modules and roles
+    if (
+      key === "enabled_modules" ||
+      key === "roles" ||
+      key === "outlet_type" ||
+      key === "seating_type"
+    ) {
+      if (typeof updatedValue === "string") {
+        updatedValue = updatedValue
           .split(",")
           .map((v: string) => v.trim())
           .filter(Boolean);
+      }
+    }
+
+    if (key === "kyc_documents" && typeof updatedValue === "string") {
+      try {
+        const parsed = JSON.parse(updatedValue);
+        if (Array.isArray(parsed)) {
+          updatedValue = parsed.map((item: any) =>
+            typeof item === "string"
+              ? { uri: item, name: item.split("/").pop() || item }
+              : item
+          );
+        } else {
+          updatedValue = [];
+        }
+      } catch {
+        updatedValue = [
+          {
+            uri: updatedValue,
+            name: String(updatedValue).split("/").pop() || String(updatedValue),
+          },
+        ];
       }
     }
 
@@ -134,7 +193,6 @@ export const OnboardingProvider = ({ children }: any) => {
       [key]: updatedValue,
     }));
 
-    // clear error
     setErrors((prev: any) => {
       const updated = { ...prev };
       delete updated[key];
@@ -142,173 +200,186 @@ export const OnboardingProvider = ({ children }: any) => {
     });
   };
 
-  //   VALIDATION
-  const validate = () => {
-  const e: any = {};
+  // ── VALIDATION ────────────────────────────────────────────────────────────────
+  // FIX: accepts `mode` so password is only required when creating a new client.
+  const validate = (mode: string = "create") => {
+    const e: any = {};
 
-  const isEmpty = (v: any) => !v || !String(v).trim();
+    const isEmpty = (v: any) => !v || !String(v).trim();
 
-  const isEmail = (v: string) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const isEmail = (v: string) =>
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-  const cleanPhone = (v: string) => (v || "").replace(/\D/g, "");
+    const isPhone = (v: string) => {
+      const cleaned = (v || "").replace(/\D/g, "");
+      return cleaned.length >= 10 && cleaned.length <= 15;
+    };
 
-  const isPhone = (v: string) => {
-    const cleaned = (v || "").replace(/\D/g, "");
-    return cleaned.length >= 10 && cleaned.length <= 15;
+    const isNumber = (v: string) => /^\d+$/.test(v);
+
+    const hasLetter = (v: string) => /[A-Za-z]/.test(v);
+
+    // ===== BASIC =====
+    if (isEmpty(form.restaurant_brand_name))
+      e.restaurant_brand_name = "Required";
+
+    if (isEmpty(form.legal_business_name))
+      e.legal_business_name = "Required";
+
+    if (!form.business_type)
+      e.business_type = "Required";
+
+    if (isEmpty(form.contact_person_name))
+      e.contact_person_name = "Required";
+
+    if (!isPhone(form.mobile_primary))
+      e.mobile_primary = "Enter valid 10-digit number";
+
+    if (!isEmail(form.email_primary))
+      e.email_primary = "Invalid email";
+
+    if (form.mobile_secondary && !isPhone(form.mobile_secondary))
+      e.mobile_secondary = "Invalid phone";
+
+    if (form.email_secondary && !isEmail(form.email_secondary))
+      e.email_secondary = "Invalid email";
+
+    // ===== ADDRESS =====
+    if (isEmpty(form.address_line1))
+      e.address_line1 = "Required";
+
+    if (isEmpty(form.city))
+      e.city = "Required";
+
+    if (isEmpty(form.state))
+      e.state = "Required";
+
+    if (!/^\d{6}$/.test(form.pin_code))
+      e.pin_code = "6-digit PIN required";
+
+    if (!form.country)
+      e.country = "Required";
+
+    if (!form.time_zone)
+      e.time_zone = "Required";
+
+    // ===== ADMIN =====
+    if (isEmpty(form.admin_name)) {
+      e.admin_name = "Required";
+    } else if (!hasLetter(form.admin_name)) {
+      e.admin_name = "Name must contain at least one letter";
+    }
+
+    if (!isPhone(form.admin_phone))
+      e.admin_phone = "Invalid phone";
+
+    if (!isEmail(form.admin_email))
+      e.admin_email = "Invalid email";
+
+    if (isEmpty(form.admin_username)) {
+      e.admin_username = "Required";
+    } else if (!hasLetter(form.admin_username)) {
+      e.admin_username = "Username must contain at least one letter";
+    }
+
+    // FIX: Password is only validated in create mode.
+    // In edit/view mode the field is readonly (shows ••••••••) and
+    // the real password is never sent in the update payload.
+    if (mode === "create") {
+      if (!form.admin_password || form.admin_password.length < 6)
+        e.admin_password = "Min 6 chars";
+    }
+
+    if (!form.date_of_joining)
+      e.date_of_joining = "Required";
+
+    // ===== OUTLET =====
+    if (form.max_outlets_allowed && !isNumber(form.max_outlets_allowed))
+      e.max_outlets_allowed = "Numbers only";
+
+    if (form.number_of_tables && !isNumber(form.number_of_tables))
+      e.number_of_tables = "Numbers only";
+
+    // ===== TAX =====
+    if (
+      form.pan_number &&
+      !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.pan_number)
+    )
+      e.pan_number = "Invalid PAN";
+
+    if (form.gst_percentage && Number(form.gst_percentage) > 100)
+      e.gst_percentage = "≤ 100 only";
+
+    // ===== SUBSCRIPTION =====
+    if (!form.plan_id) e.plan_id = "Required";
+
+    if (!form.subscription_start_date)
+      e.subscription_start_date = "Required";
+
+    if (!form.subscription_end_date)
+      e.subscription_end_date = "Required";
+
+    if (
+      form.subscription_start_date &&
+      form.subscription_end_date &&
+      new Date(form.subscription_end_date) <
+        new Date(form.subscription_start_date)
+    ) {
+      e.subscription_end_date = "End date must be after start date";
+    }
+
+    if (!form.billing_cycle)
+      e.billing_cycle = "Required";
+
+    if (!form.base_price || isNaN(Number(form.base_price)))
+      e.base_price = "Invalid base price";
+
+    if (!form.final_price || isNaN(Number(form.final_price)))
+      e.final_price = "Invalid final price";
+
+    // ===== FEATURE ACCESS =====
+    if (form.max_users_allowed && !isNumber(form.max_users_allowed))
+      e.max_users_allowed = "Numbers only";
+
+    if (form.max_devices_allowed && !isNumber(form.max_devices_allowed))
+      e.max_devices_allowed = "Numbers only";
+
+    // ===== USER ROLE =====
+    if (!form.login_method)
+      e.login_method = "Required";
+
+    // ===== BRANDING =====
+    if (
+      form.support_contact_number &&
+      !isPhone(form.support_contact_number)
+    ) {
+      e.support_contact_number = "Invalid phone";
+    }
+
+    // ===== COMPLIANCE =====
+    if (form.agreement_accepted === "Yes" && !form.acceptance_date)
+      e.acceptance_date = "Required";
+
+    // ===== ADMIN TRACKING =====
+    if (!form.onboarding_status)
+      e.onboarding_status = "Required";
+
+    // ===== FUTURE =====
+    if (!form.go_live_date)
+      e.go_live_date = "Required";
+
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const isNumber = (v: string) =>
-    /^\d+$/.test(v);
-
-  // ===== BASIC =====
-  if (isEmpty(form.restaurant_brand_name))
-    e.restaurant_brand_name = "Required";
-
-  if (isEmpty(form.legal_business_name))
-    e.legal_business_name = "Required";
-
-  if (!form.business_type)
-    e.business_type = "Required";
-
-  if (isEmpty(form.contact_person_name))
-    e.contact_person_name = "Required";
-
-  if (!isPhone(form.mobile_primary))
-    e.mobile_primary = "Enter valid 10-digit number";
-
-  if (!isEmail(form.email_primary))
-    e.email_primary = "Invalid email";
-
-  if (form.mobile_secondary && !isPhone(form.mobile_secondary))
-    e.mobile_secondary = "Invalid phone";
-
-  if (form.email_secondary && !isEmail(form.email_secondary))
-    e.email_secondary = "Invalid email";
-
-  // ===== ADDRESS =====
-  if (isEmpty(form.address_line1))
-    e.address_line1 = "Required";
-
-  if (isEmpty(form.city))
-    e.city = "Required";
-
-  if (isEmpty(form.state))
-    e.state = "Required";
-
-  if (!/^\d{6}$/.test(form.pin_code))
-    e.pin_code = "6-digit PIN required";
-
-  if (!form.country)
-    e.country = "Required";
-
-  if (!form.time_zone)
-    e.time_zone = "Required";
-
-  // ===== ADMIN =====
-  if (isEmpty(form.admin_name))
-    e.admin_name = "Required";
-
-  if (!isPhone(form.admin_phone))
-    e.admin_phone = "Invalid phone";
-
-  if (!isEmail(form.admin_email))
-    e.admin_email = "Invalid email";
-
-  if (isEmpty(form.admin_username))
-    e.admin_username = "Required";
-
-  if (!form.admin_password || form.admin_password.length < 6)
-    e.admin_password = "Min 6 chars";
-
-  if (!form.date_of_joining)
-    e.date_of_joining = "Required";
-
-  // ===== OUTLET =====
-  if (form.number_of_outlets && !isNumber(form.number_of_outlets))
-    e.number_of_outlets = "Numbers only";
-
-  if (form.number_of_tables && !isNumber(form.number_of_tables))
-    e.number_of_tables = "Numbers only";
-
-  // ===== TAX =====
-  if (
-    form.pan_number &&
-    !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(form.pan_number)
-  )
-    e.pan_number = "Invalid PAN";
-
-  if (form.gst_percentage && Number(form.gst_percentage) > 100)
-    e.gst_percentage = "≤ 100 only";
-
-  // ===== SUBSCRIPTION =====
-  if (!form.plan_id) e.plan_id = "Required";
-
-  if (!form.subscription_start_date)
-    e.subscription_start_date = "Required";
-
-  if (!form.subscription_end_date)
-    e.subscription_end_date = "Required";
-
-  if (
-    form.subscription_start_date &&
-    form.subscription_end_date &&
-    new Date(form.subscription_end_date) <
-      new Date(form.subscription_start_date)
-  ) {
-    e.subscription_end_date = "End date must be after start date";
-  }
-
-  if (!form.billing_cycle)
-    e.billing_cycle = "Required";
-
-  if (!form.base_price || isNaN(Number(form.base_price)))
-    e.base_price = "Invalid base price";
-
-  if (!form.final_price || isNaN(Number(form.final_price)))
-    e.final_price = "Invalid final price";
-
-  // ===== FEATURE ACCESS =====
-  if (form.max_users_allowed && !isNumber(form.max_users_allowed))
-    e.max_users_allowed = "Numbers only";
-
-  if (form.max_devices_allowed && !isNumber(form.max_devices_allowed))
-    e.max_devices_allowed = "Numbers only";
-
-  // ===== USER ROLE =====
-  if (!form.login_method)
-    e.login_method = "Required";
-
-  // ===== BRANDING =====
-  if (
-    form.support_contact_number &&
-    !isPhone(form.support_contact_number)
-  ) {
-    e.support_contact_number = "Invalid phone";
-  }
-
-  // ===== COMPLIANCE =====
-  if (form.agreement_accepted === "Yes" && !form.acceptance_date)
-    e.acceptance_date = "Required";
-
-  // ===== ADMIN =====
-  if (!form.onboarding_status)
-    e.onboarding_status = "Required";
-
-  // ===== FUTURE =====
-  if (!form.go_live_date)
-    e.go_live_date = "Required";
-
-  setErrors(e);
-  return Object.keys(e).length === 0;
-};
-   
   return (
     <OnboardingContext.Provider
       value={{
         form,
+        setForm,
         updateField,
         errors,
+        setErrors,
         validate,
       }}
     >

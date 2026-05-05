@@ -1,9 +1,45 @@
-import { View, Text, Pressable, StyleSheet, LayoutAnimation, Platform, UIManager } from "react-native";
-import { Ionicons } from "../../ui/icons";
-import { useEffect } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+} from "react-native";
+import Svg, { Path, Polyline } from "react-native-svg";
 
 if (Platform.OS === "android") {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
+}
+
+// Inline SVG chevron icons
+function ChevronUp({ size = 20, color = "#333" }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="18 15 12 9 6 15"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function ChevronDown({ size = 20, color = "#333" }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="6 9 12 15 18 9"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
 }
 
 export default function Accordion({
@@ -12,8 +48,13 @@ export default function Accordion({
   isOpen,
   onToggle,
   hasError,
-}: any) {
-
+}: {
+  title: string;
+  children: React.ReactNode;
+  isOpen: boolean;
+  onToggle: () => void;
+  hasError?: boolean;
+}) {
   const handleToggle = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     onToggle();
@@ -31,14 +72,14 @@ export default function Accordion({
           {title}
         </Text>
 
-        <Ionicons
-          name={isOpen ? "chevron-up" : "chevron-down"}
-          size={20}
-          color="#333"
-        />
+        {isOpen ? (
+          <ChevronUp size={20} color="#333" />
+        ) : (
+          <ChevronDown size={20} color="#333" />
+        )}
       </Pressable>
 
-      {isOpen && <View style={styles.body}>{children}</View>}
+      <View style={[styles.body, !isOpen && { display: "none" }]}>{children}</View>
     </View>
   );
 }

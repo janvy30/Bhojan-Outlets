@@ -1,87 +1,138 @@
-import { StyleSheet, Text, View } from "react-native"
+import { StyleSheet, Text, View } from "react-native";
+import { useBreakpoint } from "../../../hooks/usebreakpoint";
+import { useEffect, useState, useCallback } from "react";
+import { getRecentActivity } from "../../../services/dashboardService";
+import { useOutlet } from "../../../context/OutletContext";
 
 export default function DashboardActivity() {
+  const { isSmallPhone, isPhone, isTablet } = useBreakpoint();
+  const { selectedOutlet } = useOutlet();
 
-  const activities = [
-    { text: "John Doe Generated sales report", time: "5 minutes ago" },
-    { text: "Sarah Smith Updated profile", time: "23 minutes ago" },
-    { text: "Mike Johnson Logged in", time: "1 hour ago" },
-    { text: "Emily Davis Changed password", time: "2 hours ago" },
-    { text: "Admin Added new user - Alex Brown", time: "5 hours ago" }
-  ]
+  const [activities, setActivities] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // stable function (no stale closure issues)
+  const loadActivity = useCallback(async (outletId: string) => {
+    try {
+      setLoading(true);
+
+      const data = await getRecentActivity(outletId);
+
+      setActivities(data);
+    } catch (err) {
+      console.log("❌ Activity fetch failed:", err);
+      setActivities([]); // safety
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // reacts to outlet change
+  useEffect(() => {
+    if (!selectedOutlet?.client_id) return;
+
+    loadActivity(selectedOutlet.client_id);
+  }, [selectedOutlet?.client_id, loadActivity]);
+
+  const cardPadding = isSmallPhone ? 12 : isPhone ? 14 : isTablet ? 18 : 22;
+  const titleSize = isSmallPhone ? 13 : isPhone ? 14 : 16;
+  const mainSize = isSmallPhone ? 12 : isPhone ? 12 : 14;
+  const timeSize = isSmallPhone ? 10 : 11;
+  const dotSize = isSmallPhone ? 6 : 7;
+  const dotMarginR = isSmallPhone ? 8 : 10;
+  const rowGap = isSmallPhone ? 12 : isPhone ? 14 : 16;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { padding: cardPadding }]}>
+      <Text
+        style={[
+          styles.title,
+          { fontSize: titleSize, marginBottom: isPhone ? 12 : 18 },
+        ]}
+      >
+        Recent Activity
+      </Text>
 
-      <Text style={styles.title}>Recent Activity</Text>
+      {loading ? (
+        <Text style={styles.emptyText}>Loading activity...</Text>
+      ) : activities.length === 0 ? (
+        <Text style={styles.emptyText}>No recent activity</Text>
+      ) : (
+        activities.map((item, i) => (
+          <View
+            key={item.id || i}
+            style={[
+              styles.activityRow,
+              { marginBottom: i === activities.length - 1 ? 0 : rowGap },
+            ]}
+          >
+            <View
+              style={[
+                styles.dot,
+                {
+                  width: dotSize,
+                  height: dotSize,
+                  borderRadius: dotSize / 2,
+                  marginRight: dotMarginR,
+                  marginTop: 4,
+                },
+              ]}
+            />
 
-      {activities.map((item, i) => (
-        <View key={i} style={[styles.activityRow, i === activities.length - 1 && styles.lastRow]}>
+            <View style={styles.activityText}>
+              <Text
+                style={[styles.mainText, { fontSize: mainSize }]}
+                numberOfLines={2}
+              >
+                {item.text}
+              </Text>
 
-          <View style={styles.dot} />
-
-          <View style={styles.activityText}>
-            <Text style={styles.mainText}>{item.text}</Text>
-            <Text style={styles.time}>{item.time}</Text>
+              <Text style={[styles.time, { fontSize: timeSize }]}>
+                {item.time}
+              </Text>
+            </View>
           </View>
-
-        </View>
-      ))}
-
+        ))
+      )}
     </View>
-  )
+  );
 }
 
 const styles = StyleSheet.create({
-
   card: {
-    flex: 1,
     backgroundColor: "#ffffff",
     borderRadius: 12,
-    padding: 24,
     borderWidth: 1,
     borderColor: "#e5e7eb",
-    elevation: 2
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
   },
-
   title: {
-    fontSize: 16,
     fontWeight: "bold",
-    marginBottom: 20,
-    color: "#111827"
+    color: "#111827",
   },
-
   activityRow: {
     flexDirection: "row",
-    marginBottom: 18
   },
-
-  lastRow: {
-    marginBottom: 0
-  },
-
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
     backgroundColor: "#2563eb",
-    marginTop: 5,
-    marginRight: 12
+    flexShrink: 0,
   },
-
   activityText: {
-    flex: 1
+    flex: 1,
   },
-
   mainText: {
-    fontSize: 14,
-    color: "#374151"
+    color: "#374151",
+    fontWeight: "500",
   },
-
   time: {
-    fontSize: 12,
     color: "#9ca3af",
-    marginTop: 3
-  }
-
-})
+    marginTop: 2,
+  },
+  emptyText: {
+    color: "#9ca3af",
+    fontSize: 12,
+  },
+});

@@ -6,6 +6,7 @@ import {
   Pressable,
   useWindowDimensions,
   Modal,
+ ActivityIndicator,
 } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,9 +18,15 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { Home } from "lucide-react-native";
 
 import ProfileDropdown from "@/components/common/ProfileDropdown";
+import UsersScreen from "../../src/screens/client/UsersScreen";
 import OrderModule from "@/modules/order/OrderModule";
 import MenuModule from "@/modules/menu/MenuModule";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "../../src/context/AuthContext";
+
+type MenuItem = {
+  label: string;
+  key: string;
+};
 
 export default function ManagerDashboard() {
   const router = useRouter();
@@ -87,9 +94,10 @@ export default function ManagerDashboard() {
       const data = json.data || {};
       const dynamicModules = Object.keys(data);
       const finalMenu = ["Overview", "Menu Management", ...dynamicModules];
+      const uniqueMenu = [...new Set(finalMenu)];
 
       setPermissions(data);
-      setMenu([...new Set(finalMenu)] as string[]);
+      setMenu(uniqueMenu);
     } catch (err) {
       console.log("LOAD ERROR:", err);
     }
@@ -210,7 +218,9 @@ export default function ManagerDashboard() {
           <Text style={{ fontSize: 24, fontWeight: "700", margin: 20 }}>{activeScreen}</Text>
           {activeScreen === "Menu Management" ? (
             <MenuModule />
-          ) : (
+            ) : activeScreen === "User & Access Control" ? (
+              <UsersScreen />
+            ) : (
             <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
               <Text style={{ fontSize: 18, color: "#666" }}>{activeScreen} Screen</Text>
             </View>

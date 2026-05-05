@@ -1,98 +1,115 @@
 import { useState } from "react"
-import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native"
-
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 import UploadQRModal from "./UploadQRModal"
 
-export default function QRHeader() {
-
+export default function QRHeader({ onUploadSuccess }: any) {
   const [open, setOpen] = useState(false)
-  const { width } = useWindowDimensions()
-  const isMobile = width < 768
+  const { isPhone, isMobile, isSmallPhone, isTablet } = useBreakpoint()
+
+  const titleSize    = isSmallPhone ? 18 : isMobile ? 20 : isTablet ? 22 : 24
+  const subtitleSize = isSmallPhone ? 11 : isMobile ? 12 : 13
+  const btnPadH      = isSmallPhone ? 12 : 16
+  const btnPadV      = isSmallPhone ? 8 : 10
+  const btnFontSize  = isSmallPhone ? 13 : 14
+
+  const handleClose = () => {
+    setOpen(false)
+  }
+
+  const handleSuccess = () => {
+    setOpen(false)
+
+    // 🔥 trigger parent refresh
+    if (onUploadSuccess) {
+      onUploadSuccess()
+    }
+  }
 
   return (
     <>
-      <View style={[styles.header, isMobile && styles.headerMobile]}>
+      <View
+        style={[
+          styles.header,
+          isPhone && styles.headerPhone,
+        ]}
+      >
 
-        <View style={styles.titleBlock}>
-          <Text style={[styles.title, isMobile && styles.titleMobile]}>
+        <View style={[styles.titleBlock, isPhone && styles.titleBlockPhone]}>
+          <Text style={[styles.title, { fontSize: titleSize }]}>
             QR Code Management
           </Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { fontSize: subtitleSize }]}>
             Upload and manage payment QR codes for your billing system
           </Text>
         </View>
 
         <TouchableOpacity
-          style={[styles.button, isMobile && styles.buttonMobile]}
+          style={[
+            styles.button,
+            { paddingHorizontal: btnPadH, paddingVertical: btnPadV },
+            isPhone && styles.buttonPhone,
+          ]}
           onPress={() => setOpen(true)}
+          activeOpacity={0.8}
         >
-          <Text style={styles.btnText}>+ Upload New QR Code</Text>
+          <Text style={[styles.btnText, { fontSize: btnFontSize }]}>
+            Upload New QR Code
+          </Text>
         </TouchableOpacity>
 
       </View>
 
-      <UploadQRModal visible={open} onClose={() => setOpen(false)} />
+      {/* 🔥 PASS SUCCESS HANDLER */}
+      <UploadQRModal
+        visible={open}
+        onClose={handleClose}
+        onSuccess={handleSuccess}
+      />
     </>
   )
 }
 
 const styles = StyleSheet.create({
-
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 20,
   },
-
-  // Mobile: stack title above button
-  headerMobile: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 14,
-  },
-
-  titleBlock: {
-    flex: 1,
-  },
-  headerMobile: {
+  headerPhone: {
     flexDirection: "column",
     alignItems: "flex-start",
     gap: 12,
   },
-
+  titleBlock: {
+    flex: 1,
+    marginRight: 12,
+  },
+  titleBlockPhone: {
+    flex: 0,
+    marginRight: 0,
+    width: "100%",
+  },
   title: {
-    fontSize: 24,
     fontWeight: "bold",
     color: "#111827",
   },
-
-  titleMobile: {
-    fontSize: 20,
-  },
-
   subtitle: {
     color: "#6b7280",
     marginTop: 4,
-    fontSize: 13,
   },
-
   button: {
     backgroundColor: "#2563eb",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
     borderRadius: 8,
+    flexShrink: 0,
   },
-
-  // Full width on mobile for easy tap
-  buttonMobile: {
+  buttonPhone: {
     width: "100%",
     alignItems: "center",
   },
   btnText: {
     color: "white",
     fontWeight: "600",
-    fontSize: 14,
   },
-
 })

@@ -1,56 +1,54 @@
-import { View, TextInput, Text, StyleSheet } from "react-native";
+import { View, Text, TextInput, StyleSheet } from "react-native";
 
 export default function TextField({
   label,
+  required,
   value,
   onChange,
-  required,
   error,
   editable = true,
 }: any) {
   return (
     <View style={styles.container}>
-      
+
+      {/* LABEL */}
       <Text style={styles.label}>
-        {label} {required && "*"}
+        {label}
+        {required ? <Text> *</Text> : null}
       </Text>
 
+      {/* INPUT */}
       <TextInput
-        value={value}
-        onChangeText={editable ? onChange : undefined}
+        value={value || ""}               // prevent uncontrolled warning
         editable={editable}
+        onChangeText={onChange}
         style={[
           styles.input,
-          error && styles.inputError,
-          !editable && { backgroundColor: "#f3f4f6" },
+          error ? styles.inputError : null,
+          !editable ? styles.disabled : null,
         ]}
       />
 
-      {/*   ERROR TEXT */}
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {/* ERROR */}
+      {error ? (
+        <Text style={styles.errorText}>{error}</Text>
+      ) : null}
+
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 16 },
-
-  label: { marginBottom: 5 },
-
+  container: { marginBottom: 6 },
+  label: { fontSize: 13, marginBottom: 5 },
   input: {
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
-    padding: 10,
+    padding: 12,
+    backgroundColor: "#fff",
   },
-
-  inputError: {
-    borderColor: "red",
-  },
-
-  errorText: {
-    color: "red",
-    fontSize: 12,
-    marginTop: 4,
-  },
+  inputError: { borderColor: "red" },
+  disabled: { backgroundColor: "#E5E7EB" },
+  errorText: { color: "red", fontSize: 12, marginTop: 4 },
 });

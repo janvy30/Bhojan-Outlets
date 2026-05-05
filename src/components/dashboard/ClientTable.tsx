@@ -25,12 +25,14 @@ export default function ClientTable({ data, onInfoPress }: Props) {
   const { columns } = useDashboardContext();
   const [filters, setFilters] = useState<Record<string, string>>({});
 
+  // Breakpoints: phone < 768, tablet 768–1023, desktop ≥ 1024
   const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1024;
+  const isDesktop = width >= 1024;
 
   const visibleColumns = columns.filter((c: any) => c.selected);
-
-  const tableMinWidth = Math.max(720, 30 + visibleColumns.length * MIN_COL_WIDTH);
-  const tableWidth = isMobile ? tableMinWidth : "100%";
+  const tableMinWidth = 40 + visibleColumns.length * MIN_COL_WIDTH;
+  const tableWidth = "100%";
 
   const handleFilterChange = (key: string, value: string) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -45,25 +47,38 @@ export default function ClientTable({ data, onInfoPress }: Props) {
     })
   );
 
-  // ── MOBILE: card list ────────────────────────────────────────────────────
-  if (isMobile) {
+  // ── MOBILE / TABLET: card list ─────────────────────────────────────────────
+  // On tablets, show a slightly richer 2-column grid layout
+  if (isMobile || isTablet) {
+    // Tablet: 2-column card grid
+    const cardWidth = isTablet ? "48%" : "100%";
+
     return (
-      <View style={styles.cardList}>
+      <View style={[styles.cardList, isTablet && styles.cardListTablet]}>
         {filteredData.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>No clients match the filters.</Text>
           </View>
         ) : (
           filteredData.map((row: any, i: number) => {
-            const isActive = String(row?.status ?? "").toUpperCase() === "ACTIVE"
-            const isPaid   = String(row?.payment_status ?? "").toUpperCase() === "PAID"
+            const isActive = String(row?.status ?? "").toUpperCase() === "ACTIVE";
+            const isPaid   = String(row?.payment_status ?? "").toUpperCase() === "PAID";
 
             return (
-              <View key={i} style={styles.clientCard}>
-
+              <View
+                key={i}
+                style={[
+                  styles.clientCard,
+                  isTablet && styles.clientCardTablet,
+                  { width: cardWidth as any },
+                ]}
+              >
                 {/* TOP: Restaurant name + badges */}
                 <View style={styles.cardHeader}>
-                  <Text style={styles.restaurantName} numberOfLines={2}>
+                  <Text
+                    style={[styles.restaurantName, isTablet && styles.restaurantNameTablet]}
+                    numberOfLines={2}
+                  >
                     {row?.restaurant_name || row?.name || `Client ${i + 1}`}
                   </Text>
                   <View style={styles.badges}>
@@ -83,8 +98,8 @@ export default function ClientTable({ data, onInfoPress }: Props) {
                 {/* DIVIDER */}
                 <View style={styles.divider} />
 
-                {/* DETAILS GRID */}
-                <View style={styles.detailsGrid}>
+                {/* DETAILS GRID — 2 cols on mobile, 2 cols on tablet */}
+                <View style={[styles.detailsGrid, isTablet && styles.detailsGridTablet]}>
                   <View style={styles.detailItem}>
                     <Text style={styles.detailLabel}>👤 Client Name</Text>
                     <Text style={styles.detailValue} numberOfLines={1}>
@@ -113,57 +128,72 @@ export default function ClientTable({ data, onInfoPress }: Props) {
 
                 {/* INFO BUTTON */}
                 <TouchableOpacity
-                  style={styles.infoBtn}
+                  style={[styles.infoBtn, isTablet && styles.infoBtnTablet]}
                   onPress={() => onInfoPress(row)}
                 >
-                  <Text style={styles.infoBtnText}>View Full Details →</Text>
+                  <Text style={[styles.infoBtnText, isTablet && styles.infoBtnTextTablet]}>
+                    View Full Details →
+                  </Text>
                 </TouchableOpacity>
-
               </View>
-            )
+            );
           })
         )}
       </View>
-    )
+    );
   }
 
-  // ── DESKTOP: full table ──────────────────────────────────────────────────
+  // ── DESKTOP: full horizontal-scroll table ──────────────────────────────────
   return (
     <Pressable style={styles.card} onPress={() => {}}>
-      <View style={styles.tableWrapper}>
+      <ScrollView
+  horizontal
+  showsHorizontalScrollIndicator={false}
+  scrollEventThrottle={16}
+  style={styles.outerHScroll}
+  contentContainerStyle={{ flexGrow: 1 }}
+>
+        <View style={{ width: tableWidth }}>
+          <View style={styles.tableWrapper}>
+           <View style={{ zIndex: 10 }}>
+  <TableHeader
+    columns={visibleColumns}
+    filters={filters}
+    onFilterChange={handleFilterChange}
+  />
+</View>
 
-        <TableHeader
-          columns={visibleColumns}
-          filters={filters}
-          onFilterChange={handleFilterChange}
-        />
-
-        <ScrollView style={styles.bodyScroll}>
-          <View style={{ minWidth: tableWidth }}>
-            {filteredData.map((row: any, i: number) => (
-              <TableRow
-                key={i}
-                row={row}
-                columns={visibleColumns}
-                onInfoPress={onInfoPress}
-              />
-            ))}
-            {filteredData.length === 0 && (
-              <View style={styles.empty}>
-                <Text style={styles.emptyText}>No clients match the filters.</Text>
+            <ScrollView
+  style={styles.bodyScroll}
+  showsVerticalScrollIndicator
+  contentContainerStyle={{ paddingTop: 12 }}   // 🔥 ADD THIS
+>
+              <View>
+                {filteredData.map((row: any, i: number) => (
+                  <TableRow
+                    key={i}
+                    row={row}
+                    columns={visibleColumns}
+                    onInfoPress={onInfoPress}
+                  />
+                ))}
+                {filteredData.length === 0 && (
+                  <View style={styles.empty}>
+                    <Text style={styles.emptyText}>No clients match the filters.</Text>
+                  </View>
+                )}
               </View>
-            )}
+            </ScrollView>
           </View>
-        </ScrollView>
-
-      </View>
+        </View>
+      </ScrollView>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
 
-  // ── Desktop ──
+const styles = StyleSheet.create({
+  // ── Desktop ──────────────────────────────────────────────────────────────────
   card: {
     backgroundColor: "#fff",
     borderRadius: 14,
@@ -173,17 +203,22 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 6,
   },
-  tableWrapper: {
-    borderWidth: 1,
-    borderColor: "#eee",
+  outerHScroll: {
     borderRadius: 10,
-    overflow: "hidden",
   },
+  tableWrapper: {
+  borderWidth: 1,
+  borderColor: "#eee",
+  borderRadius: 10,
+  overflow: "visible",   // 🔥 FIX
+  flexShrink: 0,
+},
   bodyScroll: {
-    maxHeight: 400,
+    maxHeight: 420,
   },
+
   empty: {
-    paddingVertical: 24,
+    paddingVertical: 28,
     alignItems: "center",
   },
   emptyText: {
@@ -191,10 +226,18 @@ const styles = StyleSheet.create({
     color: "#9ca3af",
   },
 
-  // ── Mobile cards ──
+  // ── Mobile / Tablet card list ─────────────────────────────────────────────────
   cardList: {
     gap: 14,
   },
+  // Tablet: flex-row + wrap for 2-column grid
+  cardListTablet: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 14,
+  },
+
   clientCard: {
     backgroundColor: "#fff",
     borderRadius: 16,
@@ -208,6 +251,12 @@ const styles = StyleSheet.create({
     elevation: 3,
     gap: 12,
   },
+  clientCardTablet: {
+    padding: 18,
+    borderRadius: 18,
+    gap: 14,
+  },
+
   cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -217,14 +266,20 @@ const styles = StyleSheet.create({
   restaurantName: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "800",
     color: "#0f172a",
   },
+  restaurantNameTablet: {
+    fontSize: 16,
+  },
+
   badges: {
     flexDirection: "row",
     gap: 6,
     flexShrink: 0,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
   },
   badge: {
     paddingHorizontal: 8,
@@ -235,22 +290,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
-  badgeActive:       { backgroundColor: "#dcfce7" },
-  badgeTextActive:   { color: "#15803d" },
-  badgeInactive:     { backgroundColor: "#fee2e2" },
-  badgeTextInactive: { color: "#b91c1c" },
-  badgePaid:         { backgroundColor: "#dbeafe" },
-  badgeTextPaid:     { color: "#1d4ed8" },
-  badgeUnpaid:       { backgroundColor: "#fef3c7" },
-  badgeTextUnpaid:   { color: "#b45309" },
+  badgeActive:         { backgroundColor: "#dcfce7" },
+  badgeTextActive:     { color: "#15803d" },
+  badgeInactive:       { backgroundColor: "#fee2e2" },
+  badgeTextInactive:   { color: "#b91c1c" },
+  badgePaid:           { backgroundColor: "#dbeafe" },
+  badgeTextPaid:       { color: "#1d4ed8" },
+  badgeUnpaid:         { backgroundColor: "#fef3c7" },
+  badgeTextUnpaid:     { color: "#b45309" },
+
   divider: {
     height: 1,
     backgroundColor: "#f1f5f9",
   },
+
   detailsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    gap: 10,
+  },
+  detailsGridTablet: {
+    gap: 14,
   },
   detailItem: {
     width: "47%",
@@ -266,15 +326,23 @@ const styles = StyleSheet.create({
     color: "#1e293b",
     fontWeight: "500",
   },
+
   infoBtn: {
     backgroundColor: "#2563eb",
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: "center",
   },
+  infoBtnTablet: {
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
   infoBtnText: {
     color: "#fff",
     fontSize: 13,
     fontWeight: "700",
+  },
+  infoBtnTextTablet: {
+    fontSize: 14,
   },
 });

@@ -4,6 +4,7 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
 } from "react-native";
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -13,6 +14,13 @@ import { DRAFT_KEYS } from "@/constants/draftkeys";
 
 export default function SavedDraftsScreen({ navigation }) {
   const [drafts, setDrafts] = useState([]);
+  const { width } = useWindowDimensions();
+
+  // Breakpoints
+  const isSmallPhone = width < 360;
+  const isMobile = width < 640;
+  const isTablet = width >= 640 && width < 1024;
+  const isDesktop = width >= 1024;
 
   const loadDrafts = async () => {
     console.log("=== LOAD DRAFTS TRIGGERED ===");
@@ -56,36 +64,63 @@ export default function SavedDraftsScreen({ navigation }) {
   const renderItem = ({ item }) => {
     const displayName = getDraftDisplayName(item);
 
-    return (
-      <View style={styles.card}>
-        <View style={styles.cardLeft}>
-          <Text style={styles.draftName} numberOfLines={1}>
+    // On small phones: stack name/date + buttons vertically
+    // On tablets/desktop: show horizontal row
+    if (isSmallPhone) {
+      return (
+        <View style={[styles.card, styles.cardSmallPhone]}>
+          <Text style={[styles.draftName, styles.draftNameSmall]} numberOfLines={1}>
             {displayName}
           </Text>
           <Text style={styles.draftDate}>
+            {new Date(item.createdAt).toLocaleString()}
+          </Text>
+          <View style={styles.cardBtnsStack}>
+            <Pressable
+              style={({ pressed }) => [styles.actionBtn, styles.openBtn, pressed && styles.openBtnPressed, styles.btnFull]}
+              onPress={() => handleOpenDraft(item)}
+            >
+              <Text style={styles.openBtnIcon}>{"→"}</Text>
+              <Text style={styles.openBtnText}>Open</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.actionBtn, styles.deleteBtn, pressed && styles.deleteBtnPressed, styles.btnFull]}
+              onPress={() => handleDelete(item.id)}
+            >
+              <Text style={styles.deleteBtnIcon}>{"🗑"}</Text>
+              <Text style={styles.deleteBtnText}>Delete</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+
+    // Default: horizontal layout (mobile, tablet, desktop)
+    return (
+      <View style={[
+        styles.card,
+        isTablet && styles.cardTablet,
+        isDesktop && styles.cardDesktop,
+      ]}>
+        <View style={styles.cardLeft}>
+          <Text style={[styles.draftName, isTablet && styles.draftNameTablet]} numberOfLines={1}>
+            {displayName}
+          </Text>
+          <Text style={[styles.draftDate, isTablet && styles.draftDateTablet]}>
             {new Date(item.createdAt).toLocaleString()}
           </Text>
         </View>
 
         <View style={styles.cardRight}>
           <Pressable
-            style={({ pressed }) => [
-              styles.actionBtn,
-              styles.openBtn,
-              pressed && styles.openBtnPressed,
-            ]}
+            style={({ pressed }) => [styles.actionBtn, styles.openBtn, pressed && styles.openBtnPressed]}
             onPress={() => handleOpenDraft(item)}
           >
             <Text style={styles.openBtnIcon}>{"→"}</Text>
             <Text style={styles.openBtnText}>Open</Text>
           </Pressable>
-
           <Pressable
-            style={({ pressed }) => [
-              styles.actionBtn,
-              styles.deleteBtn,
-              pressed && styles.deleteBtnPressed,
-            ]}
+            style={({ pressed }) => [styles.actionBtn, styles.deleteBtn, pressed && styles.deleteBtnPressed]}
             onPress={() => handleDelete(item.id)}
           >
             <Text style={styles.deleteBtnIcon}>{"🗑"}</Text>
@@ -96,10 +131,43 @@ export default function SavedDraftsScreen({ navigation }) {
     );
   };
 
+  // ── Tablet/desktop: 2-column grid wrapper ─────────────────────────────────
+  const renderGrid = () => {
+    if (!isTablet && !isDesktop) {
+      return (
+        <FlatList
+          data={drafts}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+        />
+      );
+    }
+
+    // Grid: 2 columns on tablet, 3 on large desktop
+    const numCols = isDesktop && width >= 1280 ? 3 : 2;
+    return (
+      <FlatList
+        data={drafts}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={[styles.list, styles.listGrid]}
+        numColumns={numCols}
+        key={`grid-${numCols}`}
+        showsVerticalScrollIndicator={false}
+        columnWrapperStyle={numCols > 1 ? styles.gridRow : undefined}
+      />
+    );
+  };
+
   return (
     <View style={styles.screen}>
-      <View style={styles.pageHeader}>
-        <Text style={styles.pageTitle}>Saved Drafts</Text>
+      {/* PAGE HEADER */}
+      <View style={[styles.pageHeader, isSmallPhone && styles.pageHeaderSmall]}>
+        <Text style={[styles.pageTitle, isSmallPhone && styles.pageTitleSmall]}>
+          Saved Drafts
+        </Text>
         {drafts.length > 0 && (
           <View style={styles.countBadge}>
             <Text style={styles.countText}>{drafts.length}</Text>
@@ -116,13 +184,7 @@ export default function SavedDraftsScreen({ navigation }) {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={drafts}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-        />
+        renderGrid()
       )}
     </View>
   );
@@ -146,10 +208,17 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
     elevation: 2,
   },
+  pageHeaderSmall: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   pageTitle: {
     fontSize: 20,
     fontWeight: "700",
     color: "#111",
+  },
+  pageTitleSmall: {
+    fontSize: 17,
   },
   countBadge: {
     backgroundColor: "#EEF2FF",
@@ -164,11 +233,18 @@ const styles = StyleSheet.create({
   },
 
   list: {
-    padding: 16,
+    padding: 14,
     gap: 12,
   },
+  listGrid: {
+    padding: 16,
+  },
+  gridRow: {
+    gap: 12,
+    justifyContent: "space-between",
+  },
 
-  // ── Card: single horizontal row, name+date LEFT, buttons RIGHT ──────────────
+  // ── Card ─────────────────────────────────────────────────────────────────────
   card: {
     backgroundColor: "#fff",
     borderRadius: 12,
@@ -184,9 +260,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
+    marginBottom: 10,
+  },
+  // Small phone: vertical stacked card
+  cardSmallPhone: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  cardTablet: {
+    borderRadius: 14,
+    padding: 18,
+    flex: 1,
+    marginHorizontal: 4,
+  },
+  cardDesktop: {
+    borderRadius: 14,
+    padding: 18,
+    flex: 1,
+    marginHorizontal: 6,
   },
 
-  // ── Left: name + date ───────────────────────────────────────────────────────
+  // ── Left: name + date ────────────────────────────────────────────────────────
   cardLeft: {
     flex: 1,
     paddingRight: 12,
@@ -197,18 +292,37 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#111",
   },
+  draftNameSmall: {
+    fontSize: 14,
+  },
+  draftNameTablet: {
+    fontSize: 16,
+  },
   draftDate: {
     fontSize: 12,
     color: "#9CA3AF",
     marginTop: 2,
   },
+  draftDateTablet: {
+    fontSize: 13,
+  },
 
-  // ── Right: buttons ──────────────────────────────────────────────────────────
+  // ── Right: buttons ───────────────────────────────────────────────────────────
   cardRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     flexShrink: 0,
+  },
+  // Small phone: full-width stacked buttons
+  cardBtnsStack: {
+    flexDirection: "row",
+    gap: 8,
+    width: "100%",
+  },
+  btnFull: {
+    flex: 1,
+    justifyContent: "center",
   },
 
   actionBtn: {
@@ -216,12 +330,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
   },
 
-  // Open — blue
   openBtn: {
     backgroundColor: "#EFF6FF",
     borderColor: "#BFDBFE",
@@ -240,7 +353,6 @@ const styles = StyleSheet.create({
     color: "#1D4ED8",
   },
 
-  // Delete — red
   deleteBtn: {
     backgroundColor: "#FFF5F5",
     borderColor: "#FECACA",
@@ -258,7 +370,7 @@ const styles = StyleSheet.create({
     color: "#DC2626",
   },
 
-  // ── Empty state ─────────────────────────────────────────────────────────────
+  // ── Empty state ───────────────────────────────────────────────────────────────
   emptyState: {
     flex: 1,
     alignItems: "center",
@@ -266,7 +378,10 @@ const styles = StyleSheet.create({
     paddingBottom: 60,
     gap: 8,
   },
-  emptyIcon: { fontSize: 40, marginBottom: 8 },
+  emptyIcon: {
+    fontSize: 40,
+    marginBottom: 8,
+  },
   emptyTitle: {
     fontSize: 16,
     fontWeight: "600",

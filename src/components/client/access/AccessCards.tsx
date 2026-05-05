@@ -9,24 +9,27 @@ const roleColors: any = {
   CASHIER: "#22c55e",
   CAPTAIN: "#f59e0b",
   CHEF: "#ef4444",
-  "STORE KEEPER": "#6366f1"
+  "STORE KEEPER": "#6366f1",
+  GUEST: "#64748b",
 }
 
 /* ================================
    COMPONENT
 ================================ */
-
-export default function AccessCards({ accessState, total }: any) {
+export default function AccessCards({ accessState, total }: {
+  accessState: Record<string, Record<string, { allowed: boolean }>>
+  total:       number
+}) {
 
   /* ================================
      COUNT ENABLED ACTIONS
   ================================= */
-  const getRoleCount = (role: string) => {
+  const getRoleCount = (group: string): number => {
 
     if (!accessState) return 0;
 
     return Object.values(accessState).filter((action: any) => {
-      return action?.[role]?.allowed === true;
+      return action?.[group]?.allowed === true;
     }).length;
 
   };
@@ -35,7 +38,7 @@ export default function AccessCards({ accessState, total }: any) {
      EXTRACT ROLES DYNAMICALLY
   ================================= */
 
-  const roleNames = accessState
+  const roleGroups: string[] = accessState
     ? Object.keys(Object.values(accessState)[0] || {})
     : []
 
@@ -50,24 +53,24 @@ export default function AccessCards({ accessState, total }: any) {
       </View>
 
       {/* DYNAMIC ROLE CARDS */}
-      {roleNames.map((role) => {
+      {roleGroups.map((group) => {
 
-        const count = getRoleCount(role)
+        const count = getRoleCount(group)
 
         return (
 
           <View
-            key={role}
+            key={group}
             style={[
               styles.card,
               {
                 borderLeftWidth: 4,
-                borderLeftColor: roleColors[role] || "#999"
+                borderLeftColor: roleColors[group] || "#999"
               }
             ]}
           >
 
-            <Text style={styles.cardLabel}>{role}</Text>
+            <Text style={styles.cardLabel}>{group}</Text>
 
             <Text style={styles.cardValue}>
               {count}/{total}

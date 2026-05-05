@@ -1,32 +1,44 @@
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native"
-import { useQRCodes } from "../../../context/QRCodesContext"
+import { StyleSheet, Text, View } from "react-native"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 
-export default function QRStats() {
-  const { width } = useWindowDimensions()
-  const isMobile = width < 768
+export default function QRStats({ qrs = [] }: any) {
+  const { isSmallPhone, isMobile, isTablet } = useBreakpoint()
 
-  const { qrs } = useQRCodes()
-
+  // 🔥 SAFE CALCULATIONS (handles undefined/null)
   const total = qrs.length
-  const active = qrs.filter((q: any) => q.status === "active").length
-  const inactive = qrs.filter((q: any) => q.status === "inactive").length
+
+  const active = qrs.filter((q: any) => {
+    return q.status === "active" || q.is_active === true
+  }).length
+
+  const inactive = qrs.filter((q: any) => {
+    return q.status === "inactive" || q.is_active === false
+  }).length
+
+  // 🔥 UI — UNTOUCHED
+  const gap         = isSmallPhone ? 8 : isMobile ? 10 : 16
+  const cardPadding = isSmallPhone ? 12 : isMobile ? 14 : 20
+  const numSize     = isSmallPhone ? 18 : isMobile ? 20 : 22
+  const labelSize   = isSmallPhone ? 11 : isMobile ? 12 : 13
+
+  const cardMinWidth = isSmallPhone ? "100%" : isMobile ? "30%" : 140
 
   return (
-    <View style={[styles.container, isMobile && styles.containerMobile]}>
+    <View style={[styles.container, { gap, marginBottom: isMobile ? 14 : 20 }]}>
 
-      <View style={styles.card}>
-        <Text style={styles.number}>{total}</Text>
-        <Text>Total QR Codes</Text>
+      <View style={[styles.card, { padding: cardPadding, minWidth: cardMinWidth as any }]}>
+        <Text style={[styles.number, { fontSize: numSize }]}>{total}</Text>
+        <Text style={[styles.label, { fontSize: labelSize }]}>Total QR Codes</Text>
       </View>
 
-      <View style={[styles.card, { borderColor: "#16a34a" }]}>
-        <Text style={styles.number}>{active}</Text>
-        <Text>Active QR Codes</Text>
+      <View style={[styles.card, { padding: cardPadding, minWidth: cardMinWidth as any, borderColor: "#16a34a" }]}>
+        <Text style={[styles.number, { fontSize: numSize }]}>{active}</Text>
+        <Text style={[styles.label, { fontSize: labelSize }]}>Active QR Codes</Text>
       </View>
 
-      <View style={[styles.card, { borderColor: "#dc2626" }]}>
-        <Text style={styles.number}>{inactive}</Text>
-        <Text>Inactive QR Codes</Text>
+      <View style={[styles.card, { padding: cardPadding, minWidth: cardMinWidth as any, borderColor: "#dc2626" }]}>
+        <Text style={[styles.number, { fontSize: numSize }]}>{inactive}</Text>
+        <Text style={[styles.label, { fontSize: labelSize }]}>Inactive QR Codes</Text>
       </View>
 
     </View>
@@ -34,30 +46,23 @@ export default function QRStats() {
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 20,
-    marginBottom: 20
   },
-  containerMobile: {
-    gap: 12,
-  },
-
   card: {
     flex: 1,
-    minWidth: 140,
-    padding: 20,
     backgroundColor: "#f8fafc",
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#e5e7eb"
+    borderColor: "#e5e7eb",
   },
-
   number: {
-    fontSize: 22,
-    fontWeight: "bold"
-  }
-
+    fontWeight: "bold",
+    color: "#111827",
+    marginBottom: 4,
+  },
+  label: {
+    color: "#6b7280",
+  },
 })

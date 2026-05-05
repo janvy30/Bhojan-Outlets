@@ -8,8 +8,9 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Platform,
 } from "react-native";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Svg, { Path, Circle, Line, Polyline, Rect } from "react-native-svg";
 import BASE_URL from "../src/config/api";
@@ -46,10 +47,8 @@ function allPassed(checks: ReturnType<typeof checkPolicy>) {
 
 /* ============================================================
    SVG ICON COMPONENTS
-   All icons are 24x24 viewBox, Feather/Ionicons-style outlines
 ============================================================ */
 
-// Chevron left (back arrow)
 function IconChevronBack({ size = 20, color = "#111827" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -64,7 +63,6 @@ function IconChevronBack({ size = 20, color = "#111827" }) {
   );
 }
 
-// Lock (outlined padlock)
 function IconLock({ size = 16, color = "#2f55ff" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -91,7 +89,6 @@ function IconLock({ size = 16, color = "#2f55ff" }) {
   );
 }
 
-// Eye (show password)
 function IconEye({ size = 18, color = "#9CA3AF" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -115,7 +112,6 @@ function IconEye({ size = 18, color = "#9CA3AF" }) {
   );
 }
 
-// Eye-off (hide password)
 function IconEyeOff({ size = 18, color = "#9CA3AF" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -140,7 +136,6 @@ function IconEyeOff({ size = 18, color = "#9CA3AF" }) {
   );
 }
 
-// Checkmark circle (policy passed)
 function IconCheckCircle({ size = 14, color = "#22C55E" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -162,7 +157,6 @@ function IconCheckCircle({ size = 14, color = "#22C55E" }) {
   );
 }
 
-// Circle outline (policy not yet passed)
 function IconCircleOutline({ size = 14, color = "#9CA3AF" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -179,7 +173,6 @@ function IconCircleOutline({ size = 14, color = "#9CA3AF" }) {
   );
 }
 
-// Mail (email notifications)
 function IconMail({ size = 16, color = "#2f55ff" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -201,7 +194,6 @@ function IconMail({ size = 16, color = "#2f55ff" }) {
   );
 }
 
-// Bell (push notifications)
 function IconBell({ size = 16, color = "#2f55ff" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -223,7 +215,6 @@ function IconBell({ size = 16, color = "#2f55ff" }) {
   );
 }
 
-// Moon (dark mode)
 function IconMoon({ size = 16, color = "#2f55ff" }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -238,9 +229,6 @@ function IconMoon({ size = 16, color = "#2f55ff" }) {
   );
 }
 
-/* ============================================================
-   POLICY ROW
-============================================================ */
 function PolicyRow({ label, passed }: { label: string; passed: boolean }) {
   return (
     <View style={styles.policyRow}>
@@ -256,34 +244,68 @@ function PolicyRow({ label, passed }: { label: string; passed: boolean }) {
   );
 }
 
-/* ============================================================
-   MAIN SCREEN
-============================================================ */
+// Small Toast Component (like reference image)
+function Toast({ visible, message, type = "error", onHide }: { visible: boolean; message: string; type?: "success" | "error" | "info"; onHide: () => void }) {
+  useEffect(() => {
+    if (visible) {
+      const timer = setTimeout(() => {
+        onHide();
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [visible, onHide]);
+
+  if (!visible) return null;
+
+  const getBackgroundColor = () => {
+    switch (type) {
+      case "success": return "#22C55E";
+      case "error": return "#EF4444";
+      case "info": return "#3B82F6";
+      default: return "#EF4444";
+    }
+  };
+
+  const getIcon = () => {
+    switch (type) {
+      case "success": return "✓";
+      case "error": return "⚠️";
+      case "info": return "ℹ️";
+      default: return "⚠️";
+    }
+  };
+
+  return (
+    <View style={[styles.toastContainer, { backgroundColor: getBackgroundColor() }]}>
+      <Text style={styles.toastIcon}>{getIcon()}</Text>
+      <Text style={styles.toastText}>{message}</Text>
+    </View>
+  );
+}
+
 export default function SettingsScreen({ navigation }) {
 
-  /* Step 1 – verify current */
   const [currentPw, setCurrentPw] = useState("");
   const [showCurrent, setShowCurrent] = useState(false);
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verified, setVerified] = useState(false);
-
-  /* Step 2 – set new */
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [changeLoading, setChangeLoading] = useState(false);
-
-  /* Other settings */
   const [emailEnabled, setEmailEnabled] = useState(true);
   const [pushEnabled, setPushEnabled] = useState(true);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  
+  // Toast state
+  const [toastVisible, setToastVisible] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastType, setToastType] = useState<"success" | "error" | "info">("error");
 
   const policyChecks = checkPolicy(newPw);
   const policyOk = allPassed(policyChecks);
   const passwordsMatch = newPw === confirmPw && confirmPw.length > 0;
-
-  /* ── helpers ─────────────────────────────────────────── */
 
   const getToken = async (): Promise<string | null> => {
     try {
@@ -305,10 +327,15 @@ export default function SettingsScreen({ navigation }) {
     };
   };
 
-  /* ── STEP 1: verify current password ────────────────── */
+  const showToast = (message: string, type: "success" | "error" | "info" = "error") => {
+    setToastMessage(message);
+    setToastType(type);
+    setToastVisible(true);
+  };
+
   const handleVerify = async () => {
     if (!currentPw.trim()) {
-      Alert.alert("Required", "Please enter your current password.");
+      showToast("Please enter your current password", "error");
       return;
     }
 
@@ -317,13 +344,10 @@ export default function SettingsScreen({ navigation }) {
       const headers = await authHeaders();
       const token = headers["Authorization"];
 
-      console.log("[Settings] token:", token || "MISSING ❌");
-      console.log("[Settings] POST", `${API_BASE}/api/users/verify-current-password`);
-
       if (!token) {
-        Alert.alert("Session Expired", "Please log in again.");
+        showToast("Session expired. Please log in again.", "error");
         await AsyncStorage.clear();
-        navigation.replace("Login");
+        setTimeout(() => navigation.replace("Login"), 1500);
         return;
       }
 
@@ -333,49 +357,39 @@ export default function SettingsScreen({ navigation }) {
         body: JSON.stringify({ currentPassword: currentPw.trim() }),
       });
 
-      console.log("[Settings] verify → status:", res.status);
       const data = await res.json();
-      console.log("[Settings] verify → body:", JSON.stringify(data));
 
       if (res.ok && data.success) {
         setVerified(true);
+        showToast("Current password verified!", "success");
       } else {
-        Alert.alert(
-          "Incorrect Password",
-          data.message || "Current password is incorrect. Please try again."
-        );
+        showToast(data.message || "Current password is incorrect", "error");
+        setCurrentPw("");
       }
     } catch (err: any) {
-      console.error("[Settings] verify error:", err?.message || err);
-      Alert.alert(
-        "Connection Error",
-        "Could not reach the server. Please check your internet connection and try again."
-      );
+      showToast("Network error. Please try again.", "error");
     } finally {
       setVerifyLoading(false);
     }
   };
 
-  /* ── STEP 2: change password + auto-logout ───────────── */
   const handleChangePassword = async () => {
     if (!newPw || !confirmPw) {
-      Alert.alert("Required", "Please fill in both password fields.");
+      showToast("Please fill in both password fields.", "error");
       return;
     }
     if (!passwordsMatch) {
-      Alert.alert("Mismatch", "New passwords do not match.");
+      showToast("New passwords do not match.", "error");
       return;
     }
     if (!policyOk) {
-      Alert.alert("Weak Password", "Please meet all the requirements shown.");
+      showToast("Please meet all password requirements.", "error");
       return;
     }
 
     setChangeLoading(true);
     try {
       const headers = await authHeaders();
-
-      console.log("[Settings] POST", `${API_BASE}/api/users/change-password`);
 
       const res = await fetch(`${API_BASE}/api/users/change-password`, {
         method: "POST",
@@ -386,37 +400,24 @@ export default function SettingsScreen({ navigation }) {
         }),
       });
 
-      console.log("[Settings] change → status:", res.status);
       const data = await res.json();
-      console.log("[Settings] change → body:", JSON.stringify(data));
 
       if (res.ok && data.success) {
-        Alert.alert(
-          "✅ Password Changed",
-          "Your password has been updated successfully.\n\nYour session has expired — please log in again with your new password.",
-          [
-            {
-              text: "Log In",
-              onPress: async () => {
-                await AsyncStorage.clear();
-                navigation.replace("Login");
-              },
-            },
-          ],
-          { cancelable: false }
-        );
+        // ✅ SMALL TOAST NOTIFICATION
+        showToast("Password updated successfully!", "success");
+        
+        // Reset to step 1
+        setTimeout(() => {
+          setCurrentPw("");
+          setNewPw("");
+          setConfirmPw("");
+          setVerified(false);
+        }, 1000);
       } else {
-        Alert.alert(
-          "Failed",
-          data.message || "Could not change password. Please try again."
-        );
+        showToast(data.message || "Failed to update password", "error");
       }
     } catch (err: any) {
-      console.error("[Settings] change error:", err?.message || err);
-      Alert.alert(
-        "Connection Error",
-        "Could not reach the server. Please check your internet connection and try again."
-      );
+      showToast("Network error. Please try again.", "error");
     } finally {
       setChangeLoading(false);
     }
@@ -429,289 +430,283 @@ export default function SettingsScreen({ navigation }) {
     setConfirmPw("");
   };
 
-  /* ── RENDER ──────────────────────────────────────────── */
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.contentContainer}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
-          <IconChevronBack size={20} color="#111827" />
-        </Pressable>
-        <Text style={styles.title}>Settings</Text>
-        <View style={{ width: 36 }} />
-      </View>
-
-      {/* ═══════════════════ SECURITY ═══════════════════ */}
-      <Text style={styles.sectionLabel}>Security</Text>
-      <View style={styles.card}>
-
-        <View style={styles.cardHeader}>
-          <View style={styles.cardIconWrap}>
-            <IconLock size={16} color="#2f55ff" />
-          </View>
-          <Text style={styles.cardTitle}>Change Password</Text>
+    <View style={{ flex: 1 }}>
+      <Toast 
+        visible={toastVisible} 
+        message={toastMessage} 
+        type={toastType}
+        onHide={() => setToastVisible(false)} 
+      />
+      
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+            <IconChevronBack size={20} color="#111827" />
+          </Pressable>
+          <Text style={styles.title}>Settings</Text>
+          <View style={{ width: 36 }} />
         </View>
 
-        <View style={styles.divider} />
-
-        {/* ── STEP 1: Enter current password ── */}
-        {!verified ? (
-          <>
-            <View style={styles.inputField}>
-              <Text style={styles.inputLabel}>Current Password</Text>
-              <View style={styles.inputRow}>
-                <TextInput
-                  placeholder="Enter your current password"
-                  placeholderTextColor="#9CA3AF"
-                  secureTextEntry={!showCurrent}
-                  style={styles.input}
-                  value={currentPw}
-                  onChangeText={setCurrentPw}
-                  editable={!verifyLoading}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <Pressable
-                  onPress={() => setShowCurrent((v) => !v)}
-                  style={styles.eyeBtn}
-                >
-                  {showCurrent ? (
-                    <IconEye size={18} color="#9CA3AF" />
-                  ) : (
-                    <IconEyeOff size={18} color="#9CA3AF" />
-                  )}
-                </Pressable>
-              </View>
+        <Text style={styles.sectionLabel}>Security</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconWrap}>
+              <IconLock size={16} color="#2f55ff" />
             </View>
+            <Text style={styles.cardTitle}>Change Password</Text>
+          </View>
 
-            <View style={styles.divider} />
+          <View style={styles.divider} />
 
-            <View style={styles.cardFooter}>
-              <Pressable
-                style={[
-                  styles.primaryBtn,
-                  verifyLoading && styles.btnDisabled,
-                ]}
-                onPress={handleVerify}
-                disabled={verifyLoading}
-              >
-                {verifyLoading ? (
-                  <View style={styles.btnRow}>
-                    <ActivityIndicator size="small" color="#fff" />
-                    <Text style={[styles.btnText, { marginLeft: 8 }]}>
-                      Verifying…
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={styles.btnText}>Verify Password</Text>
-                )}
-              </Pressable>
-            </View>
-          </>
-        ) : (
-          /* ── STEP 2: Verified — set new password ── */
-          <>
-            {/* Green verified banner */}
-            <View style={styles.verifiedBanner}>
-              <IconCheckCircle size={16} color="#22C55E" />
-              <Text style={styles.verifiedText}>Current password verified</Text>
-              <Pressable onPress={resetSteps} hitSlop={8}>
-                <Text style={styles.changeLink}>Change</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.divider} />
-
-            {/* New Password */}
-            <View style={styles.inputField}>
-              <Text style={styles.inputLabel}>New Password</Text>
-              <View style={styles.inputRow}>
-                <TextInput
-                  placeholder="Enter new password"
-                  placeholderTextColor="#9CA3AF"
-                  secureTextEntry={!showNew}
-                  style={styles.input}
-                  value={newPw}
-                  onChangeText={setNewPw}
-                  editable={!changeLoading}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <Pressable
-                  onPress={() => setShowNew((v) => !v)}
-                  style={styles.eyeBtn}
-                >
-                  {showNew ? (
-                    <IconEye size={18} color="#9CA3AF" />
-                  ) : (
-                    <IconEyeOff size={18} color="#9CA3AF" />
-                  )}
-                </Pressable>
-              </View>
-
-              {/* Live policy checklist */}
-              {newPw.length > 0 && (
-                <View style={styles.policyBox}>
-                  <PolicyRow
-                    label="At least 12 characters"
-                    passed={policyChecks.minLength}
+          {!verified ? (
+            <>
+              <View style={styles.inputField}>
+                <Text style={styles.inputLabel}>Current Password</Text>
+                <View style={styles.inputRow}>
+                  <TextInput
+                    placeholder="Enter your current password"
+                    placeholderTextColor="#9CA3AF"
+                    secureTextEntry={!showCurrent}
+                    style={styles.input}
+                    value={currentPw}
+                    onChangeText={setCurrentPw}
+                    editable={!verifyLoading}
+                    autoCapitalize="none"
+                    autoCorrect={false}
                   />
-                  <PolicyRow
-                    label="One uppercase letter (A–Z)"
-                    passed={policyChecks.hasUppercase}
-                  />
-                  <PolicyRow
-                    label="One lowercase letter (a–z)"
-                    passed={policyChecks.hasLowercase}
-                  />
-                  <PolicyRow
-                    label="One number (0–9)"
-                    passed={policyChecks.hasNumber}
-                  />
-                  <PolicyRow
-                    label="One special character (!@#$%…)"
-                    passed={policyChecks.hasSpecial}
-                  />
+                  <Pressable
+                    onPress={() => setShowCurrent((v) => !v)}
+                    style={styles.eyeBtn}
+                  >
+                    {showCurrent ? (
+                      <IconEye size={18} color="#9CA3AF" />
+                    ) : (
+                      <IconEyeOff size={18} color="#9CA3AF" />
+                    )}
+                  </Pressable>
                 </View>
-              )}
-            </View>
+              </View>
 
-            <View style={styles.fieldDivider} />
+              <View style={styles.divider} />
 
-            {/* Confirm Password */}
-            <View style={styles.inputField}>
-              <Text style={styles.inputLabel}>Confirm New Password</Text>
-              <View
-                style={[
-                  styles.inputRow,
-                  confirmPw.length > 0 &&
-                    !passwordsMatch &&
-                    styles.inputRowError,
-                ]}
-              >
-                <TextInput
-                  placeholder="Re-enter new password"
-                  placeholderTextColor="#9CA3AF"
-                  secureTextEntry={!showConfirm}
-                  style={styles.input}
-                  value={confirmPw}
-                  onChangeText={setConfirmPw}
-                  editable={!changeLoading}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+              <View style={styles.cardFooter}>
                 <Pressable
-                  onPress={() => setShowConfirm((v) => !v)}
-                  style={styles.eyeBtn}
+                  style={[
+                    styles.primaryBtn,
+                    verifyLoading && styles.btnDisabled,
+                  ]}
+                  onPress={handleVerify}
+                  disabled={verifyLoading}
                 >
-                  {showConfirm ? (
-                    <IconEye size={18} color="#9CA3AF" />
+                  {verifyLoading ? (
+                    <View style={styles.btnRow}>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text style={[styles.btnText, { marginLeft: 8 }]}>
+                        Verifying…
+                      </Text>
+                    </View>
                   ) : (
-                    <IconEyeOff size={18} color="#9CA3AF" />
+                    <Text style={styles.btnText}>Verify Password</Text>
                   )}
                 </Pressable>
               </View>
-              {confirmPw.length > 0 && !passwordsMatch && (
-                <Text style={styles.errorHint}>Passwords do not match</Text>
-              )}
-              {passwordsMatch && (
-                <Text style={styles.successHint}>✓ Passwords match</Text>
-              )}
-            </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.verifiedBanner}>
+                <IconCheckCircle size={16} color="#22C55E" />
+                <Text style={styles.verifiedText}>Current password verified</Text>
+                <Pressable onPress={resetSteps} hitSlop={8}>
+                  <Text style={styles.changeLink}>Change</Text>
+                </Pressable>
+              </View>
 
-            <View style={styles.divider} />
+              <View style={styles.divider} />
 
-            <View style={styles.cardFooter}>
-              <Pressable
-                style={[
-                  styles.primaryBtn,
-                  (!policyOk || !passwordsMatch || changeLoading) &&
-                    styles.btnDisabled,
-                ]}
-                onPress={handleChangePassword}
-                disabled={!policyOk || !passwordsMatch || changeLoading}
-              >
-                {changeLoading ? (
-                  <View style={styles.btnRow}>
-                    <ActivityIndicator size="small" color="#fff" />
-                    <Text style={[styles.btnText, { marginLeft: 8 }]}>
-                      Updating…
-                    </Text>
+              <View style={styles.inputField}>
+                <Text style={styles.inputLabel}>New Password</Text>
+                <View style={styles.inputRow}>
+                  <TextInput
+                    placeholder="Enter new password"
+                    placeholderTextColor="#9CA3AF"
+                    secureTextEntry={!showNew}
+                    style={styles.input}
+                    value={newPw}
+                    onChangeText={setNewPw}
+                    editable={!changeLoading}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <Pressable
+                    onPress={() => setShowNew((v) => !v)}
+                    style={styles.eyeBtn}
+                  >
+                    {showNew ? (
+                      <IconEye size={18} color="#9CA3AF" />
+                    ) : (
+                      <IconEyeOff size={18} color="#9CA3AF" />
+                    )}
+                  </Pressable>
+                </View>
+
+                {newPw.length > 0 && (
+                  <View style={styles.policyBox}>
+                    <PolicyRow
+                      label="At least 12 characters"
+                      passed={policyChecks.minLength}
+                    />
+                    <PolicyRow
+                      label="One uppercase letter (A–Z)"
+                      passed={policyChecks.hasUppercase}
+                    />
+                    <PolicyRow
+                      label="One lowercase letter (a–z)"
+                      passed={policyChecks.hasLowercase}
+                    />
+                    <PolicyRow
+                      label="One number (0–9)"
+                      passed={policyChecks.hasNumber}
+                    />
+                    <PolicyRow
+                      label="One special character (!@#$%…)"
+                      passed={policyChecks.hasSpecial}
+                    />
                   </View>
-                ) : (
-                  <Text style={styles.btnText}>Update Password</Text>
                 )}
-              </Pressable>
-            </View>
-          </>
-        )}
-      </View>
+              </View>
 
-      {/* ═══════════════════ NOTIFICATIONS ═══════════════════ */}
-      <Text style={styles.sectionLabel}>Notifications</Text>
-      <View style={styles.card}>
-        <View style={styles.settingRow}>
-          <View style={styles.settingLeft}>
-            <View style={styles.settingIconWrap}>
-              <IconMail size={16} color="#2f55ff" />
-            </View>
-            <Text style={styles.settingText}>Email Notifications</Text>
-          </View>
-          <Switch
-            value={emailEnabled}
-            onValueChange={setEmailEnabled}
-            trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
-            thumbColor={emailEnabled ? "#2f55ff" : "#fff"}
-          />
+              <View style={styles.fieldDivider} />
+
+              <View style={styles.inputField}>
+                <Text style={styles.inputLabel}>Confirm New Password</Text>
+                <View
+                  style={[
+                    styles.inputRow,
+                    confirmPw.length > 0 &&
+                      !passwordsMatch &&
+                      styles.inputRowError,
+                  ]}
+                >
+                  <TextInput
+                    placeholder="Re-enter new password"
+                    placeholderTextColor="#9CA3AF"
+                    secureTextEntry={!showConfirm}
+                    style={styles.input}
+                    value={confirmPw}
+                    onChangeText={setConfirmPw}
+                    editable={!changeLoading}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <Pressable
+                    onPress={() => setShowConfirm((v) => !v)}
+                    style={styles.eyeBtn}
+                  >
+                    {showConfirm ? (
+                      <IconEye size={18} color="#9CA3AF" />
+                    ) : (
+                      <IconEyeOff size={18} color="#9CA3AF" />
+                    )}
+                  </Pressable>
+                </View>
+                {confirmPw.length > 0 && !passwordsMatch && (
+                  <Text style={styles.errorHint}>Passwords do not match</Text>
+                )}
+                {passwordsMatch && (
+                  <Text style={styles.successHint}>✓ Passwords match</Text>
+                )}
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.cardFooter}>
+                <Pressable
+                  style={[
+                    styles.primaryBtn,
+                    (!policyOk || !passwordsMatch || changeLoading) &&
+                      styles.btnDisabled,
+                  ]}
+                  onPress={handleChangePassword}
+                  disabled={!policyOk || !passwordsMatch || changeLoading}
+                >
+                  {changeLoading ? (
+                    <View style={styles.btnRow}>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text style={[styles.btnText, { marginLeft: 8 }]}>
+                        Updating…
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.btnText}>Update Password</Text>
+                  )}
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
 
-        <View style={styles.divider} />
-
-        <View style={styles.settingRow}>
-          <View style={styles.settingLeft}>
-            <View style={styles.settingIconWrap}>
-              <IconBell size={16} color="#2f55ff" />
+        <Text style={styles.sectionLabel}>Notifications</Text>
+        <View style={styles.card}>
+          <View style={styles.settingRow}>
+            <View style={styles.settingLeft}>
+              <View style={styles.settingIconWrap}>
+                <IconMail size={16} color="#2f55ff" />
+              </View>
+              <Text style={styles.settingText}>Email Notifications</Text>
             </View>
-            <Text style={styles.settingText}>Push Notifications</Text>
+            <Switch
+              value={emailEnabled}
+              onValueChange={setEmailEnabled}
+              trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
+              thumbColor={emailEnabled ? "#2f55ff" : "#fff"}
+            />
           </View>
-          <Switch
-            value={pushEnabled}
-            onValueChange={setPushEnabled}
-            trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
-            thumbColor={pushEnabled ? "#2f55ff" : "#fff"}
-          />
-        </View>
-      </View>
 
-      {/* ═══════════════════ PREFERENCES ═══════════════════ */}
-      <Text style={styles.sectionLabel}>Preferences</Text>
-      <View style={styles.card}>
-        <View style={styles.settingRow}>
-          <View style={styles.settingLeft}>
-            <View style={styles.settingIconWrap}>
-              <IconMoon size={16} color="#2f55ff" />
+          <View style={styles.divider} />
+
+          <View style={styles.settingRow}>
+            <View style={styles.settingLeft}>
+              <View style={styles.settingIconWrap}>
+                <IconBell size={16} color="#2f55ff" />
+              </View>
+              <Text style={styles.settingText}>Push Notifications</Text>
             </View>
-            <Text style={styles.settingText}>Dark Mode</Text>
+            <Switch
+              value={pushEnabled}
+              onValueChange={setPushEnabled}
+              trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
+              thumbColor={pushEnabled ? "#2f55ff" : "#fff"}
+            />
           </View>
-          <Switch
-            value={isDarkMode}
-            onValueChange={setIsDarkMode}
-            trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
-            thumbColor={isDarkMode ? "#2f55ff" : "#fff"}
-          />
         </View>
-      </View>
-    </ScrollView>
+
+        <Text style={styles.sectionLabel}>Preferences</Text>
+        <View style={styles.card}>
+          <View style={styles.settingRow}>
+            <View style={styles.settingLeft}>
+              <View style={styles.settingIconWrap}>
+                <IconMoon size={16} color="#2f55ff" />
+              </View>
+              <Text style={styles.settingText}>Dark Mode</Text>
+            </View>
+            <Switch
+              value={isDarkMode}
+              onValueChange={setIsDarkMode}
+              trackColor={{ false: "#E5E7EB", true: "#bfc8ff" }}
+              thumbColor={isDarkMode ? "#2f55ff" : "#fff"}
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
-/* ============================================================
-   STYLES
-============================================================ */
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
   contentContainer: { paddingBottom: 48 },
@@ -852,4 +847,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   settingText: { fontSize: 15, color: "#111827", fontWeight: "500" },
+
+  // Small Toast Styles (like reference image)
+  toastContainer: {
+    position: "absolute",
+    top: 70,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#EF4444",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    zIndex: 1000,
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    maxWidth: "90%",
+  },
+  toastIcon: {
+    color: "#fff",
+    fontSize: 14,
+    marginRight: 8,
+  },
+  toastText: {
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "500",
+  },
 });

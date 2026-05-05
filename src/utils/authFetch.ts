@@ -1,45 +1,53 @@
 import BASE_URL from "../config/api"
+
 import {
   getAccessToken,
   getRefreshToken,
   saveTokens,
   clearTokens
-} from "./storage"
+} from "./storage";
+import { getSelectedOutlet } from "./outletStore";
 
-let isRefreshing = false
-let refreshPromise: Promise<string | null> | null = null
+let isRefreshing = false;
+let refreshPromise: Promise<string | null> | null = null;
 
 export const authFetch = async (url: string, options: any = {}) => {
 
-  let accessToken = await getAccessToken()
+  let accessToken = await getAccessToken();
 
   const makeRequest = async (token: string | null) => {
+    const selectedOutlet = getSelectedOutlet();
+
     return fetch(url, {
       ...options,
       headers: {
         ...(options.headers || {}),
-        Authorization: token ? `Bearer ${token}` : "",
-        "Content-Type": "application/json"
-      }
-    })
-  }
 
-  let response = await makeRequest(accessToken)
+        Authorization: token ? `Bearer ${token}` : "",
+        "Content-Type": "application/json",
+
+        // 🔥 CRITICAL FIX — THIS WAS MISSING
+        "X-Selected-Outlet-Id": selectedOutlet?.client_id || ""
+      }
+    });
+  };
+
+  let response = await makeRequest(accessToken);
 
   /* ================================
        HANDLE 401 (TOKEN EXPIRED)
   ================================= */
   if (response.status === 401) {
 
-    const refreshToken = await getRefreshToken()
+    const refreshToken = await getRefreshToken();
 
     if (!refreshToken) {
-      await clearTokens()
-      throw new Error("Session expired. Please login again.")
+      await clearTokens();
+      throw new Error("Session expired. Please login again.");
     }
 
     if (!isRefreshing) {
-      isRefreshing = true
+      isRefreshing = true;
 
       refreshPromise = (async () => {
         try {
@@ -47,45 +55,45 @@ export const authFetch = async (url: string, options: any = {}) => {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ refreshToken })
-          })
+          });
 
           if (!refreshRes.ok) {
-            throw new Error("Refresh failed")
+            throw new Error("Refresh failed");
           }
 
-          const json = await refreshRes.json()
-          const data = json.data
+          const json = await refreshRes.json();
+          const data = json.data;
 
-          await saveTokens(data.accessToken, data.refreshToken)
+          await saveTokens(data.accessToken, data.refreshToken);
 
-          return data.accessToken
+          return data.accessToken;
 
         } catch (err) {
-          await clearTokens()
-          return null
+          await clearTokens();
+          return null;
         } finally {
-          isRefreshing = false
+          isRefreshing = false;
         }
-      })()
+      })();
     }
 
-    const newAccessToken = await refreshPromise
+    const newAccessToken = await refreshPromise;
 
     if (!newAccessToken) {
-      throw new Error("Session expired. Please login again.")
+      throw new Error("Session expired. Please login again.");
     }
 
     /* ================================
          RETRY REQUEST
     ================================= */
-    response = await makeRequest(newAccessToken)
+    response = await makeRequest(newAccessToken);
 
     // 🚨 CRITICAL FIX: CHECK AGAIN
     if (response.status === 401) {
-      await clearTokens()
-      throw new Error("Session expired after refresh. Please login again.")
+      await clearTokens();
+      throw new Error("Session expired after refresh. Please login again.");
     }
   }
 
-  return response
-}
+  return response;
+};

@@ -1,73 +1,79 @@
 import { useEffect } from "react"
-import { StyleSheet, Text, View, ActivityIndicator } from "react-native"
+import { StyleSheet, ScrollView, Text, View, ActivityIndicator } from "react-native"
 
 import RewardsConfigCard from "../../components/client/rewards/RewardsConfigCard"
 import RewardsStats from "../../components/client/rewards/RewardsStats"
 import { useRewards } from "../../context/RewardsContext"
+import { useBreakpoint } from "../../hooks/Usebreakpoint"
+
 
 export default function RewardsScreen() {
 
   const { loadConfig, loading } = useRewards()
+  const { isSmallPhone, isMobile, isPhone, isTablet, spacing } = useBreakpoint()
 
-  // 🔥 LOAD DATA WHEN SCREEN OPENS
+  //  LOAD DATA WHEN SCREEN OPENS
   useEffect(() => {
-    loadConfig("CLIENT_ID_HERE") // ⚠️ replace with real client id
+    loadConfig("CLIENT_ID_HERE")
   }, [])
 
+  const padH    = isSmallPhone ? 14 : isMobile ? 16 : isTablet ? 20 : 24
+  const padT    = isSmallPhone ? 12 : 16
+  const titleSz = isSmallPhone ? 22 : isMobile ? 24 : 28
+  const subSz   = isSmallPhone ? 12 : 14
+
   return (
-
-    <View style={styles.container}>
-
-      {/* Page Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Rewards</Text>
-
-        <Text style={styles.subtitle}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: padH, paddingTop: padT },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Header */}
+      <View style={[styles.header, { marginBottom: isSmallPhone ? 16 : 23 }]}>
+        <Text style={[styles.title, { fontSize: titleSz }]}>Rewards</Text>
+        <Text style={[styles.subtitle, { fontSize: subSz }]}>
           Manage loyalty rewards and customer benefits
         </Text>
       </View>
 
-      {/* 🔥 LOADING STATE */}
       {loading ? (
-        <ActivityIndicator size="large" color="#0852f2" />
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="large" color="#0852f2" />
+        </View>
       ) : (
         <>
-          {/* Stats Cards */}
           <RewardsStats />
-
-          {/* Rewards Configuration */}
           <RewardsConfigCard />
         </>
       )}
-
-    </View>
-
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: "#f5f7fb",
-    padding: 10
   },
-
-  header: {
-    marginTop: 10,
-    marginBottom: 23,
-    paddingLeft: 13
+  content: {
+    paddingBottom: 40,
   },
-
+  header: {},
   title: {
-    fontSize: 28,
     fontWeight: "700",
-    marginBottom: 4
+    color: "#111827",
+    marginBottom: 4,
   },
-
   subtitle: {
     color: "#6b7280",
-    fontSize: 14
-  }
-
+  },
+  loadingBox: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingTop: 60,
+  },
 })

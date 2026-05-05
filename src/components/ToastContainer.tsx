@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { CheckCircle, XCircle, Info, AlertTriangle } from 'lucide-react-native';
-import { onToast, ToastMessage, ToastType } from '../../../utils/toast';
+import { onToast, ToastMessage, ToastType } from '../utils/toast';
 
 const TYPE_CONFIG: Record<ToastType, { bg: string; border: string; text: string; iconBg: string }> = {
   success: { bg: '#ECFDF5', border: '#6EE7B7', text: '#065F46', iconBg: '#D1FAE5' },

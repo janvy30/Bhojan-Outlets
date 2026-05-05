@@ -11,8 +11,8 @@ import AdminCreatePlanScreen from "../../app/admin/create-plan";
 import AdminClientOnboardingScreen from "../../app/admin/client-onboarding";
 import AdminManageAdminsScreen from "../../app/admin/manage-admins";
 import AdminSavedDraftsScreen from "../../app/admin/saved-drafts";
+import InactivePlansScreen from "../../app/admin/inactive-plans";
 import ClientDashboardScreen from "../../app/client/dashboard";
-import ClientOutletsScreen from "../../app/client/outlets";
 import ClientUsersScreen from "../../app/client/users";
 import ClientReportsScreen from "../../app/client/reports";
 import ClientQrScreen from "../../app/client/qr";
@@ -23,7 +23,7 @@ import ManagerDashboardScreen from "../../app/manager/dashboard";
 import CashierDashboardScreen from "../../app/cashier/dashboard";
 import ChefDashboardScreen from "../../app/chef/dashboard";
 import StorekeeperDashboardScreen from "../../app/storekeeper/dashboard";
-import StaffDashboardScreen from "../../app/staff/dashboard";
+import StaffDashboardScreen from "../../app/guest/dashboard";
 import ProfileScreen from "../../app/profile";
 import SettingsScreen from "../../app/settings";
 import AdminLayout from "../components/layout/AdminLayout";
@@ -32,6 +32,14 @@ import { useAuth } from "../context/AuthContext";
 import ClientShell from "./ClientShell";
 import { WebNavigationProvider} from "./router";
 import { routeAliasMap } from "./router";
+import ClientOutletsScreen from "../screens/client/outlets";
+import OutletOnboardingScreen from "../screens/client/OutletOnboarding";
+
+// ─── FIX: Import UsersScreen directly for the manager-specific route ───────
+import UsersScreen from "../screens/client/UsersScreen";
+
+// OutletProvider lives here — wraps the entire AppStack
+import { OutletProvider } from "../context/OutletContext";
 
 const NativeStack = createNativeStackNavigator();
 const WebStack = createStackNavigator();
@@ -209,16 +217,20 @@ const AdminSavedDraftsRoute = withLayout(
   "SavedDrafts"
 );
 
+const AdminInactivePlansRoute = withLayout(
+  AdminLayout,
+  InactivePlansScreen,
+  "AdminInactivePlans"
+);
+
 const ClientDashboardRoute = withLayout(
   ClientShell,
   ClientDashboardScreen,
   "ClientDashboard"
 );
-const ClientOutletsRoute = withLayout(
-  ClientShell,
-  ClientOutletsScreen,
-  "ClientOutlets"
-);
+const ClientOutletsRoute    = withLayout(ClientShell, ClientOutletsScreen,    "ClientOutlets");
+const OutletOnboardingRoute = withLayout(ClientShell, OutletOnboardingScreen, "OutletOnboarding");
+
 const ClientUsersRoute = withLayout(ClientShell, ClientUsersScreen, "ClientUsers");
 const ClientReportsRoute = withLayout(
   ClientShell,
@@ -260,8 +272,10 @@ const StaffDashboardRoute = withScreenBoundary(
 );
 const ProfileRoute = withScreenBoundary(ProfileScreen, "Profile");
 const SettingsRoute = withScreenBoundary(SettingsScreen, "Settings");
+const ManagerUsersRoute = withScreenBoundary(UsersScreen, "ManagerUsers");
 
 const webRouteComponents: Record<string, React.ComponentType<any>> = {
+  AdminInactivePlans: AdminInactivePlansRoute,
   AdminDashboard: AdminDashboardRoute,
   AdminSubscriptions: AdminSubscriptionsRoute,
   AdminCreatePlan: AdminCreatePlanRoute,
@@ -270,6 +284,7 @@ const webRouteComponents: Record<string, React.ComponentType<any>> = {
   SavedDrafts: AdminSavedDraftsRoute,
   ClientDashboard: ClientDashboardRoute,
   ClientOutlets: ClientOutletsRoute,
+  OutletOnboarding:     OutletOnboardingRoute,
   ClientUsers: ClientUsersRoute,
   ClientReports: ClientReportsRoute,
   ClientQr: ClientQrRoute,
@@ -277,6 +292,7 @@ const webRouteComponents: Record<string, React.ComponentType<any>> = {
   ClientAccess: ClientAccessRoute,
   CaptainDashboard: CaptainDashboardRoute,
   ManagerDashboard: ManagerDashboardRoute,
+  ManagerUsers:         ManagerUsersRoute,
   CashierDashboard: CashierDashboardRoute,
   ChefDashboard: ChefDashboardRoute,
   StoreKeeperDashboard: StorekeeperDashboardRouteWrapped,
@@ -481,12 +497,24 @@ export function AppStack() {
   });
 
   if (Platform.OS === "web") {
-    return <WebAppStack user={user} />;
+    return (
+      // OutletProvider mounts once here — never remounts during navigation
+      <OutletProvider>
+        <WebAppStack user={user} />
+      </OutletProvider>
+    );
   }
 
   return (
+    <OutletProvider>
     <Stack.Navigator initialRouteName={initialRoute} screenOptions={nativeScreenOptions}>
       <Stack.Screen name="AdminDashboard" component={AdminDashboardRoute} />
+
+    <Stack.Screen
+            name="AdminInactivePlans"
+            component={AdminInactivePlansRoute}
+          />
+
       <Stack.Screen
         name="AdminSubscriptions"
         component={AdminSubscriptionsRoute}
@@ -502,16 +530,18 @@ export function AppStack() {
       />
       <Stack.Screen name="SavedDrafts" component={AdminSavedDraftsRoute} />
       <Stack.Screen name="ClientDashboard" component={ClientDashboardRoute} />
-      <Stack.Screen name="ClientOutlets" component={ClientOutletsRoute} />
       <Stack.Screen name="ClientUsers" component={ClientUsersRoute} />
       <Stack.Screen name="ClientReports" component={ClientReportsRoute} />
       <Stack.Screen name="ClientQr" component={ClientQrRoute} />
       <Stack.Screen name="ClientRewards" component={ClientRewardsRoute} />
       <Stack.Screen name="ClientAccess" component={ClientAccessRoute} />
       <Stack.Screen name="CaptainDashboard" component={CaptainDashboardRoute} />
+      <Stack.Screen name="ClientOutlets"        component={ClientOutletsRoute} />
+      <Stack.Screen name="OutletOnboarding"     component={OutletOnboardingRoute} />
       <Stack.Screen name="ManagerDashboard" component={ManagerDashboardRoute} />
       <Stack.Screen name="CashierDashboard" component={CashierDashboardRoute} />
       <Stack.Screen name="ChefDashboard" component={ChefDashboardRoute} />
+      <Stack.Screen name="ManagerUsers"         component={ManagerUsersRoute} />
       <Stack.Screen
         name="StoreKeeperDashboard"
         component={StorekeeperDashboardRouteWrapped}
@@ -524,5 +554,6 @@ export function AppStack() {
       <Stack.Screen name="Profile" component={ProfileRoute} />
       <Stack.Screen name="Settings" component={SettingsRoute} />
     </Stack.Navigator>
+     </OutletProvider>
   );
 }

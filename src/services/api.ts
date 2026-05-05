@@ -3,6 +3,7 @@ import axios, {
   AxiosHeaders,
   InternalAxiosRequestConfig,
 } from "axios";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import BASE_URL from "../config/api";
 import {
   clearTokens,
@@ -10,9 +11,11 @@ import {
   getRefreshToken,
   saveTokens,
 } from "../utils/storage";
+import { getSelectedOutlet } from "../utils/outletStore";
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
+  _networkRetry?: boolean;
   _requestId?: string;
 };
 
@@ -23,9 +26,18 @@ const getRequestId = () => {
   return `req_${requestSequence}`;
 };
 
+const sleep = (ms: number) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+const isNetworkError = (error: AxiosError) =>
+  !error.response &&
+  (error.code === "ERR_NETWORK" || error.message === "Network Error");
+
 const api = axios.create({
   baseURL: BASE_URL,
-  headers: {
+    headers: {
     "Content-Type": "application/json",
   },
 });
@@ -63,14 +75,39 @@ api.interceptors.request.use(
       }
     }
 
-    console.log("[API_CALL] request:start", {
-      id: requestConfig._requestId,
-      method: requestConfig.method?.toUpperCase(),
-      url: requestConfig.url,
-      hasAuth: Boolean(requestConfig.headers?.Authorization),
-    });
+const selectedOutlet = getSelectedOutlet();
 
-    return requestConfig;
+if (selectedOutlet?.client_id) {
+  const headers = AxiosHeaders.from(requestConfig.headers);
+  headers.set("X-Selected-Outlet-Id", selectedOutlet.client_id);
+  requestConfig.headers = headers;
+}
+
+console.log("[API_CALL] request:start", {
+  id: requestConfig._requestId,
+  method: requestConfig.method?.toUpperCase(),
+  url: requestConfig.url,
+  hasAuth: Boolean(requestConfig.headers?.Authorization),
+});
+
+// Detect if request is FormData
+const isFormData = requestConfig.data instanceof FormData;
+
+// Normalize headers safely
+const headers = AxiosHeaders.from(requestConfig.headers);
+
+// Handle content type correctly
+if (isFormData) {
+
+  headers.delete("Content-Type");
+} else {
+  headers.set("Content-Type", "application/json");
+}
+
+requestConfig.headers = headers;
+
+
+return requestConfig;
   },
   (error) => {
     console.log("[API_CALL] request:error", {
@@ -103,10 +140,25 @@ api.interceptors.response.use(
       id: requestId,
       method: originalRequest?.method?.toUpperCase(),
       url,
+      baseURL: originalRequest?.baseURL,
       status: status ?? null,
       message: error.message,
       retrying: Boolean(originalRequest?._retry),
+      networkRetrying: Boolean(originalRequest?._networkRetry),
     });
+
+    if (originalRequest && isNetworkError(error) && !originalRequest._networkRetry) {
+      originalRequest._networkRetry = true;
+
+      console.log("[API_CALL] request:network_retry", {
+        id: requestId,
+        url,
+        baseURL: originalRequest.baseURL,
+      });
+
+      await sleep(1000);
+      return api(originalRequest);
+    }
 
     if (!originalRequest || status !== 401) {
       return Promise.reject(error);

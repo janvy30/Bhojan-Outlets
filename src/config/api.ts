@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { RUNTIME_ENV } from "./runtime-env";
+import { RUNTIME_ENV } from "./runtime-env.web";
 
 const trimTrailingSlash = (value: string) => value.replace(/\/+$/, "");
 
@@ -10,9 +10,8 @@ const envBaseUrl =
   processEnv.API_BASE_URL ||
   processEnv.EXPO_PUBLIC_API_URL ||
   processEnv.API_URL ||
-  processEnv.REACT_APP_API_URL ||
-  RUNTIME_ENV.EXPO_PUBLIC_API_URL ||
-  RUNTIME_ENV.API_URL;
+  processEnv.REACT_APP_API_URL;
+  RUNTIME_ENV.API_BASE_URL;
 
 const getDefaultUrl = () => {
   if (Platform.OS === 'web') return 'http://localhost:5000/api';

@@ -4,9 +4,12 @@ import {
   Modal,
   StyleSheet,
   Text,
+  Platform,
   TextInput,
   TouchableOpacity,
-  View
+  View,
+  ScrollView,
+  Dimensions
 } from "react-native"
 
 import DateField from "../../inputs/DateField"
@@ -14,11 +17,33 @@ import { createUserAPI } from "../../../services/user.service"
 import { useAuth } from "../../../context/AuthContext"
 import PhoneInput from "../../PhoneInput"
 import api from "../../../services/api"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FIX 1: Helper to get today's date in "YYYY-MM-DD" format
-// Previously dateJoined was "" so DateField showed blank every time
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Inject global CSS once — removes focus ring from every <select> on web
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  const STYLE_ID = "__no_select_outline__"
+  if (!document.getElementById(STYLE_ID)) {
+    const s = document.createElement("style")
+    s.id = STYLE_ID
+    s.textContent = `
+      select { outline: none !important; box-shadow: none !important; }
+      select:focus { outline: none !important; box-shadow: none !important; }
+    `
+    document.head.appendChild(s)
+  }
+}
+
+const formatRole = (role: string) => {
+  if (!role) return ""
+  return role
+    .toLowerCase()
+    .split(" ")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ")
+}
+
+const GUEST_ROLE_NAME = "GUEST"
+
 const getTodayDate = () => {
   const today = new Date()
   const yyyy  = today.getFullYear()
@@ -27,21 +52,39 @@ const getTodayDate = () => {
   return `${yyyy}-${mm}-${dd}`
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FIX 2: initialForm moved OUTSIDE so it's stable & reusable for reset
-// dateJoined now defaults to today instead of ""
-// ─────────────────────────────────────────────────────────────────────────────
 const getInitialForm = () => ({
-  name:       "",
-  role_id:    "",
-  phone:      "",
-  email:      "",
-  username:   "",
-  dateJoined: getTodayDate()   // ← pre-fills today's date every time
+  name:           "",
+  role_id:        "",
+  phone:          "",
+  email:          "",
+  username:       "",
+  dateJoined:     getTodayDate(),
+  // Guest-specific fields — only used when role = GUEST
+  guestRoleLabel: "",
+  guestValidFrom: getTodayDate(),
+  guestValidTo:   getTodayDate(),
 })
+
+// Shared inline style for web <select> — no border, no focus ring
+const webSelectBase: any = {
+  width: "100%",
+  height: "100%",
+  border: "none",
+  outline: "none",
+  boxShadow: "none",
+  backgroundColor: "transparent",
+  cursor: "pointer",
+  paddingLeft: 10,
+  paddingRight: 10,
+  color: "#111827",
+  appearance: "auto",
+}
+
+const hasLetter = (value: string) => /[A-Za-z]/.test(value)
 
 export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
+  const { isSmallPhone, isMobile, isPhone } = useBreakpoint()
   const { userToken } = useAuth()
   const timeoutRef = useRef<any>(null)
 
@@ -62,9 +105,31 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
   /* ── Form State ─────────────────────────────────────────────────────────── */
   const [form, setForm] = useState(getInitialForm)
+  const [fieldErrors, setFieldErrors] = useState<any>({
+    name: "",
+    username: "",
+  })
 
-  // FIX 3: Reset ALL fields (including date → today) every time modal opens
-  // Previously form kept previous user's values because useState runs only once
+  // MUST BE INSIDE COMPONENT
+  const validateField = (key: string, value: string) => {
+    let error = ""
+
+    if (!value.trim()) {
+      error = "This field is required"
+    } else if ((key === "name" || key === "username") && !hasLetter(value)) {
+      error =
+        key === "name"
+          ? "Name must contain at least one letter"
+          : "Username must contain at least one letter"
+    }
+
+    setFieldErrors((prev: any) => ({
+      ...prev,
+      [key]: error,
+    }))
+  }
+
+  // Reset ALL fields every time modal opens
   useEffect(() => {
     if (visible) {
       setForm(getInitialForm())
@@ -77,18 +142,45 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
   /* ── Roles ──────────────────────────────────────────────────────────────── */
   const [roles, setRoles] = useState<any[]>([])
+  const [rolesLoading, setRolesLoading] = useState(false)
+  const [rolesError, setRolesError]   = useState<string | null>(null)
 
+  const selectedRole = roles.find(r => String(r.role_id) === String(form.role_id))
+  const isGuestRole  = selectedRole?.role_name === GUEST_ROLE_NAME
+
+  /* ── Fetch plan roles ───────────────────────────────────────────────────── */
   useEffect(() => {
     const fetchRoles = async () => {
+      setRolesLoading(true)
+      setRolesError(null)
       try {
         const res = await api.get("/roles/plan-roles")
-        setRoles((res.data.data || []).filter((r: any) => r.role_name !== "ADMIN"))
-      } catch (err) {
-        console.log("Failed to fetch roles", err)
+
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setRoles(res.data.data)
+
+          if (res.data.data.length === 0) {
+            setRolesError(
+              res.data.message ||
+              "No roles available for your plan. Contact your administrator."
+            )
+          }
+        } else {
+          console.warn("[AddUserModal] Unexpected roles response:", res.data)
+          setRoles([])
+          setRolesError("Could not load roles. Please try again.")
+        }
+      } catch (err: any) {
+        console.error("[AddUserModal] Failed to fetch plan roles:", err)
+        setRoles([])
+        setRolesError("Failed to load roles. Please close and retry.")
+      } finally {
+        setRolesLoading(false)
       }
     }
-    fetchRoles()
-  }, [])
+
+    void fetchRoles()
+  }, [visible])
 
   /* ── Create User ────────────────────────────────────────────────────────── */
   const handleAdd = async () => {
@@ -105,27 +197,87 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
         return
       }
 
-      const payload = {
-        name:           form.name.trim(),
-        role_id:        Number(form.role_id),
-        phone:          form.phone,
-        email:          form.email.trim(),
-        username:       form.username.trim(),
-        date_of_joining: form.dateJoined
+      // Name must not be only numbers
+      if (!hasLetter(form.name)) {
+        showToast("Name must contain at least one letter", "error")
+        return
+      }
+
+      // Username must not be only numbers
+      if (!hasLetter(form.username)) {
+        showToast("Username must contain at least one letter", "error")
+        return
+      }
+
+      // Extra guard: selected role_id must be in the plan-allowed list
+      const isRoleAllowed = roles.some(
+        (r) => String(r.role_id) === String(form.role_id)
+      )
+      if (!isRoleAllowed) {
+        showToast("Selected role is not allowed under your current plan", "error")
+        return
+      }
+
+      // ── Guest-specific validation
+      if (isGuestRole) {
+        if (!form.guestRoleLabel.trim()) {
+          showToast("Please enter a role name for the guest", "error")
+          return
+        }
+        if (!form.guestValidFrom) {
+          showToast("Please select a Valid From date", "error")
+          return
+        }
+        if (!form.guestValidTo) {
+          showToast("Please select a Valid To date", "error")
+          return
+        }
+        if (new Date(form.guestValidTo) < new Date(form.guestValidFrom)) {
+          showToast("Valid To date must be after Valid From date", "error")
+          return
+        }
+      }
+
+      // ── Build payload
+      const payload: any = {
+        name:            form.name.trim(),
+        role_id:         Number(form.role_id),
+        phone:           form.phone,
+        email:           form.email.trim(),
+        username:        form.username.trim(),
+        date_of_joining: form.dateJoined,
+      }
+
+      if (isGuestRole) {
+        // Convert date strings to ISO datetime strings
+        const startISO = new Date(form.guestValidFrom).toISOString()
+        // Set end of day for valid-to
+        const endDate  = new Date(form.guestValidTo)
+        endDate.setHours(23, 59, 59, 999)
+        const endISO   = endDate.toISOString()
+
+        payload.is_guest         = true
+        payload.guest_role_label = form.guestRoleLabel.trim()
+        payload.guest_start_at   = startISO
+        payload.guest_end_at     = endISO
+        // Keep duration/unit compatible with backend: derive days count
+        const diffMs   = endDate.getTime() - new Date(form.guestValidFrom).getTime()
+        const diffDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+        payload.guest_duration   = diffDays
+        payload.guest_unit       = "days"
       }
 
       const res = await createUserAPI(payload, userToken)
 
-      showToast(
-        `User created. Temp password: ${res.temporary_password}`,
-        "success"
-      )
+      const successMsg = isGuestRole
+        ? `Guest created. Access valid: ${form.guestValidFrom} → ${form.guestValidTo}. Temp password: ${res.temporary_password}`
+        : `User created. Temp password: ${res.temporary_password}`
 
-      // FIX 4: Reset form to fresh state (with today's date) then close
-      // Also call onUserCreated so the parent table refreshes
+      showToast(successMsg, "success")
+
       setTimeout(() => {
         setForm(getInitialForm())
-        onUserCreated?.()   // ← triggers refresh in parent
+        onUserCreated?.()
         onClose()
       }, 1500)
 
@@ -138,138 +290,295 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
     }
   }
 
+  // ── Responsive tokens ────────────────────────────────────────────────────
+  const screenW     = Dimensions.get("window").width
+  const isVerySmall = screenW < 360
+  const labelSize   = isVerySmall ? 11 : isSmallPhone ? 12 : 13
+  const inputHeight = isVerySmall ? 40 : isSmallPhone ? 44 : 50
+  const inputPadH   = isSmallPhone ? 10 : 12
+  const titleSize   = isVerySmall ? 14 : isSmallPhone ? 15 : 18
+  const padding     = isSmallPhone ? 16 : 20
+  const useOneCol   = isSmallPhone || isMobile || isPhone
+  const modalWidth  = isSmallPhone ? "98%" : isMobile || isPhone ? "94%" : "88%"
+  const maxWidth    = isSmallPhone ? 390 : isMobile || isPhone ? 460 : 540
+
   /* ── UI ─────────────────────────────────────────────────────────────────── */
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
-        <View style={styles.modal}>
 
-          {/* HEADER */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Add New User</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Text style={styles.close}>×</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* ROW 1 — Name & Role */}
-          <View style={styles.row}>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Full Name *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter full name"
-                value={form.name}
-                onChangeText={(v) => updateField("name", v)}
-              />
+        <View
+          style={[
+            styles.modal,
+            {
+              width: modalWidth as any,
+              maxWidth,
+              padding,
+              maxHeight: isSmallPhone ? "96%" : "92%",
+            },
+          ]}
+        >
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 8 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* ── Header ── */}
+            <View style={styles.header}>
+              <Text style={[styles.title, { fontSize: titleSize }]}>Add New User</Text>
+              <TouchableOpacity
+                onPress={onClose}
+                hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+                style={styles.closeBtn}
+              >
+                <Text style={styles.closeIcon}>×</Text>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Role *</Text>
-              <View style={styles.pickerWrapper}>
-                <Picker
-                  selectedValue={form.role_id}
-                  onValueChange={(v) => updateField("role_id", v)}
-                  style={styles.picker}
-                >
-                  <Picker.Item label="Select role" value="" />
-                  {roles.map((role: any) => (
-                    <Picker.Item
-                      key={role.role_id}
-                      label={role.role_name}
-                      value={role.role_id}
-                    />
-                  ))}
-                </Picker>
+            {/* ── Row 1: Name & Role ── */}
+            <View style={[styles.row, useOneCol && styles.rowColumn]}>
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontSize: labelSize }]}>
+                  Full Name *
+                </Text>
+
+                <TextInput
+                  style={[
+                    styles.input,
+                    fieldErrors.name ? { borderColor: "#DC2626" } : null, // 🔴 red border on error
+                    { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize }
+                  ]}
+                  placeholder="Enter full name"
+                  placeholderTextColor="#9CA3AF"
+                  value={form.name}
+
+                  // Filter input (UX)
+                  onChangeText={(v) => {
+                    const filtered = v.replace(/[^a-zA-Z0-9 ]/g, "")
+                    updateField("name", filtered)
+
+                    // Auto-clear error while typing
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev: any) => ({ ...prev, name: "" }))
+                    }
+                  }}
+
+                  // Validate when user leaves field
+                  onBlur={() => validateField("name", form.name)}
+                />
+
+                {/* Inline error */}
+                {fieldErrors.name ? (
+                  <Text style={styles.errorText}>{fieldErrors.name}</Text>
+                ) : null}
+              </View>
+
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontSize: labelSize }]}>Role *</Text>
+                <View style={[styles.pickerWrapper, { height: inputHeight }]}>
+                  {Platform.OS === "web" ? (
+                    <select
+                      value={form.role_id}
+                      onChange={(e) => updateField("role_id", Number(e.target.value))}
+                      style={{ ...webSelectBase, fontSize: labelSize }}
+                    >
+                      <option value="">Select role</option>
+                      {roles.map((role: any) => (
+                        <option key={role.role_id} value={role.role_id}>
+                          {formatRole(role.role_name)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Picker
+                      selectedValue={form.role_id}
+                      onValueChange={(v) => updateField("role_id", v)}
+                      style={[styles.picker, { height: inputHeight }]}
+                      dropdownIconColor="#6B7280"
+                    >
+                      <Picker.Item label="Select role" value="" color="#9CA3AF" />
+                      {roles.map((role: any) => (
+                        <Picker.Item
+                          key={role.role_id}
+                          label={role.role_name === GUEST_ROLE_NAME ? "Add Other" : role.role_name}
+                          value={role.role_id}
+                          color="#111827"
+                        />
+                      ))}
+                    </Picker>
+                  )}
+                </View>
+                {rolesError && (
+                  <Text style={styles.errorText}>{rolesError}</Text>
+                )}
               </View>
             </View>
 
-          </View>
+            {/* ── GUEST EXTRA FIELDS — only shown when GUEST role is selected ── */}
+            {isGuestRole && (
+              <View style={styles.guestBlock}>
+                <Text style={[styles.guestBlockTitle, { fontSize: labelSize }]}>
+                  Guest / Temporary Access
+                </Text>
 
-          {/* ROW 2 — Phone & Email */}
-          <View style={styles.row}>
+                {/* Guest Role Label — full width, same style as other inputs */}
+                <View style={{ marginBottom: 14 }}>
+                  <Text style={[styles.label, { fontSize: labelSize }]}>Role Name *</Text>
+                  <TextInput
+                    style={[styles.input, { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize }]}
+                    placeholder="e.g. Auditor, Inspector, Trainer"
+                    placeholderTextColor="#9CA3AF"
+                    value={form.guestRoleLabel}
+                    onChangeText={v => updateField("guestRoleLabel", v)}
+                  />
+                </View>
 
-            <View style={styles.field}>
-              <PhoneInput
-                label="Phone Number"
-                required
-                value={form.phone}
-                onChange={(v: string) => updateField("phone", v)}
-              />
+                {/* Valid From & Valid To — side by side (stack on mobile) */}
+                <View style={[styles.row, useOneCol && styles.rowColumn, { marginBottom: 0 }]}>
+                  <View style={styles.field}>
+                    <DateField
+                      label="Valid From"
+                      required
+                      value={form.guestValidFrom}
+                      onChange={(v: string) => updateField("guestValidFrom", v)}
+                    />
+                  </View>
+                  <View style={styles.field}>
+                    <DateField
+                      label="Valid To"
+                      required
+                      value={form.guestValidTo}
+                      onChange={(v: string) => updateField("guestValidTo", v)}
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
+            {/* ── END GUEST FIELDS ── */}
+
+            {/* ── Row 2: Phone & Email ── */}
+            <View style={[styles.row, useOneCol && styles.rowColumn]}>
+              <View style={styles.field}>
+                <PhoneInput
+                  label="Phone Number"
+                  required
+                  value={form.phone}
+                  onChange={(v: string) => updateField("phone", v)}
+                />
+              </View>
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontSize: labelSize }]}>Email Address *</Text>
+                <TextInput
+                  style={[styles.input, { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize }]}
+                  placeholder="user@company.com"
+                  placeholderTextColor="#9CA3AF"
+                  value={form.email}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  onChangeText={(v) => updateField("email", v)}
+                />
+              </View>
             </View>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Email Address *</Text>
+            {/* ── Row 3: Username & Date ── */}
+            <View style={[styles.row, useOneCol && styles.rowColumn]}>
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontSize: labelSize }]}>Username *</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    fieldErrors.username ? { borderColor: "#DC2626" } : null, // 🔴 red border on error
+                    { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize }
+                  ]}
+                  placeholder="username"
+                  placeholderTextColor="#9CA3AF"
+                  value={form.username}
+                  autoCapitalize="none"
+
+                  // Filter + update
+                  onChangeText={(v) => {
+                    const filtered = v.replace(/[^a-zA-Z0-9]/g, "")
+                    updateField("username", filtered)
+
+                    // Auto-clear error while typing
+                    if (fieldErrors.username) {
+                      setFieldErrors((prev: any) => ({ ...prev, username: "" }))
+                    }
+                  }}
+
+                  // Validate on leaving field
+                  onBlur={() => validateField("username", form.username)}
+                />
+
+                {/* Inline error message */}
+                {fieldErrors.username ? (
+                  <Text style={styles.errorText}>{fieldErrors.username}</Text>
+                ) : null}
+              </View>
+              <View style={styles.field}>
+                <DateField
+                  label="Date of Joining"
+                  required
+                  value={form.dateJoined}
+                  onChange={(v: string) => updateField("dateJoined", v)}
+                />
+              </View>
+            </View>
+
+            {/* ── Initial Password ── */}
+            <View style={{ marginBottom: 16 }}>
+              <Text style={[styles.label, { fontSize: labelSize }]}>Initial Password *</Text>
               <TextInput
-                style={styles.input}
-                placeholder="user@company.com"
-                value={form.email}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                onChangeText={(v) => updateField("email", v)}
+                style={[
+                  styles.input,
+                  styles.readOnly,
+                  { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize },
+                ]}
+                value="Welcome@123"
+                editable={false}
               />
             </View>
 
-          </View>
-
-          {/* ROW 3 — Username & Date of Joining */}
-          <View style={styles.row}>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>Username *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="username"
-                value={form.username}
-                autoCapitalize="none"
-                onChangeText={(v) => updateField("username", v)}
-              />
+            {/* ── Footer buttons ── */}
+            <View style={[styles.footer, useOneCol && styles.footerFull]}>
+              <TouchableOpacity
+                style={[
+                  styles.cancelBtn,
+                  useOneCol && styles.btnBlock,
+                  { paddingVertical: isSmallPhone ? 11 : 12, paddingHorizontal: isSmallPhone ? 16 : 22 },
+                ]}
+                onPress={onClose}
+              >
+                <Text style={[styles.cancelText, { fontSize: labelSize }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.addBtn,
+                  useOneCol && styles.btnBlock,
+                  { paddingVertical: isSmallPhone ? 11 : 12, paddingHorizontal: isSmallPhone ? 16 : 22 },
+                ]}
+                onPress={handleAdd}
+              >
+                <Text style={[styles.addText, { fontSize: labelSize }]}>Add User</Text>
+              </TouchableOpacity>
             </View>
-
-            <View style={styles.field}>
-              {/* FIX 5: value={form.dateJoined} now always has today's date
-                  so DateField renders the correct pre-filled date on open   */}
-              <DateField
-                label="Date of Joining"
-                required
-                value={form.dateJoined}
-                onChange={(v: string) => updateField("dateJoined", v)}
-              />
-            </View>
-
-          </View>
-
-          {/* PASSWORD (read-only) */}
-          <View style={styles.fieldFull}>
-            <Text style={styles.label}>Initial Password *</Text>
-            <TextInput
-              style={[styles.input, styles.readOnly]}
-              value="Welcome@123"
-              editable={false}
-            />
-          </View>
-
-          {/* FOOTER */}
-          <View style={styles.footer}>
-            <TouchableOpacity style={styles.cancel} onPress={onClose}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.add} onPress={handleAdd}>
-              <Text style={styles.addText}>Add User</Text>
-            </TouchableOpacity>
-          </View>
-
+          </ScrollView>
         </View>
 
-        {/* TOAST */}
+        {/* ── Compact alert pill — floats BELOW the modal card ── */}
         {toast.visible && (
-          <View style={[
-            styles.toast,
-            toast.type === "success" ? styles.toastSuccess : styles.toastError
-          ]}>
-            <Text style={styles.toastText}>{toast.message}</Text>
+          <View
+            style={[
+              styles.alertPill,
+              toast.type === "success" ? styles.alertSuccess : styles.alertError,
+            ]}
+          >
+            <Text style={styles.alertIcon}>
+              {toast.type === "success" ? "✓" : "⚠"}
+            </Text>
+            <Text style={[styles.alertText, { fontSize: isSmallPhone ? 12 : 13 }]} numberOfLines={2}>
+              {toast.message}
+            </Text>
           </View>
         )}
 
@@ -280,152 +589,127 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
 /* ── Styles ─────────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
-
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
-    alignItems: "center"
+    alignItems: "center",
   },
-
   modal: {
-    width: 520,
     backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 24,
-    elevation: 10
+    borderRadius: 14,
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 4 },
   },
-
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20
+    marginBottom: 18,
   },
-
-  title: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#111827"
+  title: { fontWeight: "700", color: "#111827", flex: 1, marginRight: 8 },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
   },
-
-  close: {
-    fontSize: 24,
-    fontWeight: "400",
-    color: "#6B7280",
-    lineHeight: 24
-  },
-
-  row: {
-    flexDirection: "row",
-    gap: 16,
-    marginBottom: 16
-  },
-
-  field: {
-    flex: 1
-  },
-
-  fieldFull: {
-    marginBottom: 16
-  },
-
-  label: {
-    fontSize: 13,
-    marginBottom: 6,
-    fontWeight: "500",
-    color: "#374151"
-  },
-
+  closeIcon: { fontSize: 18, color: "#6B7280", lineHeight: 20 },
+  row: { flexDirection: "row", gap: 14, marginBottom: 14 },
+  rowColumn: { flexDirection: "column", gap: 14 },
+  field: { flex: 1 },
+  label: { marginBottom: 5, fontWeight: "500", color: "#374151" },
   input: {
     borderWidth: 1,
     borderColor: "#E5E7EB",
     borderRadius: 8,
-    paddingHorizontal: 12,
-    height: 42,
     backgroundColor: "#F9FAFB",
     color: "#111827",
-    fontSize: 14
   },
-
-  readOnly: {
-    backgroundColor: "#F3F4F6",
-    color: "#9CA3AF"
-  },
-
+  readOnly: { backgroundColor: "#F3F4F6", color: "#9CA3AF" },
   pickerWrapper: {
     borderWidth: 1,
     borderColor: "#E5E7EB",
     borderRadius: 8,
-    height: 42,
+    backgroundColor: "#F9FAFB",
     justifyContent: "center",
-    backgroundColor: "#F9FAFB"
+    overflow: "hidden",
   },
-
-  picker: {
-    height: 42
-  },
-
+  picker: { width: "100%", color: "#111827" },
   footer: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    marginTop: 10,
-    gap: 10
+    marginTop: 8,
+    gap: 10,
   },
-
-  cancel: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
+  footerFull: {
+    flexDirection: "column-reverse",
+    gap: 10,
+  },
+  btnBlock: { width: "100%", alignItems: "center" },
+  cancelBtn: {
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "#D1D5DB",
+    backgroundColor: "#fff",
   },
-
-  cancelText: {
-    fontSize: 14,
-    color: "#374151",
-    fontWeight: "500"
-  },
-
-  add: {
-    backgroundColor: "#2563EB",
-    paddingHorizontal: 20,
+  cancelText: { color: "#374151", fontWeight: "600", textAlign: "center" },
+  addBtn: { borderRadius: 8, backgroundColor: "#2563EB" },
+  addText: { color: "#fff", fontWeight: "700", textAlign: "center" },
+  /* ── Alert pill — floats below the modal card ─────────────────────────── */
+  alertPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    alignSelf: "center",
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8
+    borderRadius: 24,
+    marginTop: 10,
+    maxWidth: 480,
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 8,
   },
-
-  addText: {
+  alertSuccess: { backgroundColor: "#16A34A" },
+  alertError:   { backgroundColor: "#DC2626" },
+  alertIcon: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  alertText: {
     color: "#fff",
     fontWeight: "600",
-    fontSize: 14
+    flexShrink: 1,
   },
 
-  toast: {
-    position: "absolute",
-    bottom: 30,
-    alignSelf: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+  errorText: {
+    fontSize: 11,
+    color: "#DC2626",
+    marginTop: 4,
+  },
+
+  // ── Guest block styles — uniform with the rest of the form ───────────────
+  guestBlock: {
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
     borderRadius: 10,
-    elevation: 15,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    zIndex: 999
+    backgroundColor: "#F9FAFB",
+    padding: 14,
+    marginBottom: 14,
   },
 
-  toastText: {
-    color: "#fff",
-    fontWeight: "500",
-    fontSize: 14
+  guestBlockTitle: {
+    fontWeight: "600",
+    color: "#374151",
+    marginBottom: 12,
   },
-
-  toastSuccess: {
-    backgroundColor: "#16A34A"
-  },
-
-  toastError: {
-    backgroundColor: "#DC2626"
-  }
-
 })

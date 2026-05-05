@@ -118,6 +118,7 @@ export default function AccessTable({
                   accessState={accessState}
                   toggleSingleAccess={toggleSingleAccess}
                   actionsList={actionsList}
+                  isGuestRole={(role: string) => role.toUpperCase().includes("GUEST")}
                 />
               ))}
 

@@ -8,13 +8,12 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import React from "react";
-const SCREEN_WIDTH = Dimensions.get("window").width;
 
 import { useRef, useEffect, useCallback, useState } from "react";
-import Ionicons from "react-native-vector-icons/Ionicons";
+import Svg, { Path } from "react-native-svg";
 import { useAuth } from "@/context/AuthContext";
 
 import {
@@ -39,15 +38,33 @@ import ComplianceAgreementsBlock from "@/components/onboarding/ComplianceAgreeme
 import AdminTrackingBlock from "@/components/onboarding/AdminTrackingBlock";
 import FutureEnhancementsBlock from "@/components/onboarding/FutureEnhancementsBlock";
 
-// Added updateDraft to imports
 import { saveDraft, getDrafts, deleteDraft, updateDraft } from "@/utils/draftstorage";
 import { useLocalSearchParams } from "../../src/navigation";
 import { DRAFT_KEYS } from "@/constants/draftkeys";
 import { getClientById, updateClient, deleteClient } from "@/services/dashboardService";
 
+// ── Inline SVG Icon ───────────────────────────────────────────────────────────
+
+function IconArrowBack({ size = 22, color = "#374151" }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M19 12H5M12 19l-7-7 7-7"
+        stroke={color}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+// ── OnboardingScreen ──────────────────────────────────────────────────────────
+
 function OnboardingScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const { form, validate, updateField, errors } = useOnboarding();
+  const { width, height } = useWindowDimensions();
   const params = route?.params || {};
 
   const draftId = params.draftId;
@@ -56,250 +73,276 @@ function OnboardingScreen({ navigation, route }: any) {
 
   const isSubmitting = useRef(false);
 
-  // ── Save Draft Modal state ──────────────────────────────────────────────────
   const [modalVisible, setModalVisible] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  // ── Delete Confirmation Modal state ────────────────────────────────────────
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  
   const [activeSection, setActiveSection] = useState(0);
 
+  // Breakpoints
+  const isSmallPhone = width < 360;
+  const isMobile = width < 768;
+  const isTablet = width >= 768 && width < 1024;
+
+  // Responsive modal card width
+  const modalCardWidth = isSmallPhone
+    ? width - 32
+    : isMobile
+    ? Math.min(width - 40, 380)
+    : isTablet
+    ? Math.min(width * 0.55, 440)
+    : 420;
+
   const sections = [
-  {
-    title: "Basic Details",
-    component: <BasicDetailsBlock />,
-    fields: [
-      "restaurant_brand_name",
-      "legal_business_name",
-      "business_type",
-      "contact_person_name",
-      "mobile_primary",
-      "email_primary",
-    ],
-  },
-  {
-    title: "Admin Credentials",
-    component: <AdminBlock />,
-    fields: [
-      "admin_name",
-      "admin_phone",
-      "admin_email",
-      "admin_username",
-      "admin_password",
-      "date_of_joining",
-    ],
-  },
-  {
-    title: "Address Details",
-    component: <AddressBlock />,
-    fields: [
-      "address_line1",
-      "city",
-      "state",
-      "pin_code",
-      "country",
-      "time_zone",
-    ],
-  },
+    {
+      title: "Basic Details",
+      component: <BasicDetailsBlock />,
+      fields: [
+        "restaurant_brand_name", "legal_business_name", "business_type",
+        "contact_person_name", "mobile_primary", "email_primary",
+      ],
+    },
+    {
+      title: "Admin Credentials",
+      component: <AdminBlock />,
+      fields: [
+        "admin_name", "admin_phone", "admin_email",
+        "admin_username",
+        // FIX: password field only counts as a required section field in create mode
+        ...(mode === "create" ? ["admin_password"] : []),
+        "date_of_joining",
+      ],
+    },
+    {
+      title: "Address Details",
+      component: <AddressBlock />,
+      fields: ["address_line1", "city", "state", "pin_code", "country", "time_zone"],
+    },
+      {
+      title: "Subscription",
+      component: <SubscriptionBillingBlock />,
+      fields: [
+        "plan_id", "billing_cycle", "base_price", "final_price", "discount_percentage",
+        "subscription_start_date", "subscription_end_date", "payment_status",
+        "payment_mode", "payment_ref_number", "invoice_generation_required",
+      ],
+    },
+    {
+      title: "Outlet Config",
+      component: <OutletConfigBlock />,
+      fields: [
+        "max_outlets_allowed", "outlet_type", "seating_enabled",
+        "table_management_enabled", "number_of_tables", "floors_enabled", "kds_required",
+      ],
+    },
+    {
+      title: "Business & Tax",
+      component: <BusinessTaxBlock />,
+      fields: [
+        "gst_number", "pan_number", "fssai_license_number",
+        "billing_name", "gst_percentage", "service_charge_percentage",
+      ],
+    },
+    {
+      title: "Feature Access",
+      component: <FeatureAccessBlock />,
+      fields: ["enabled_modules"],
+    },
+    {
+      title: "Branding",
+      component: <BrandingCustomizationBlock />,
+      fields: [
+        "restaurant_logo", "brand_color", "invoice_header_file",
+        "invoice_footer_file", "terms_conditions_text", "support_contact_number",
+      ],
+    },
+    {
+      title: "Compliance",
+      component: <ComplianceAgreementsBlock />,
+      fields: ["agreement_accepted", "acceptance_date", "kyc_documents"],
+    },
+    {
+      title: "Admin Tracking",
+      component: <AdminTrackingBlock />,
+      fields: ["onboarding_status", "internal_notes","login_method"],
+    },
+    {
+      title: "Future Enhancements",
+      component: <FutureEnhancementsBlock />,
+      fields: [
+        "franchise_parent_id", "region_cluster", "sales_representative",
+        "referral_source", "go_live_date",
+      ],
+    },
+  ];
 
-  // 4. Outlet Config
-  {
-    title: "Outlet Config",
-    component: <OutletConfigBlock />,
-    fields: [
-      "number_of_outlets",
-      "outlet_type",
-      "seating_enabled",
-      "table_management_enabled",
-      "number_of_tables",
-      "floors_enabled",
-      "kds_required",
-    ],
-  },
+  const sectionHasError = (section: any) => {
+    if (!section.fields) return false;
+    return section.fields.some((field: string) => errors[field]);
+  };
 
-  // 5. Business & Tax
-  {
-    title: "Business & Tax",
-    component: <BusinessTaxBlock />,
-    fields: [
-      "gst_number",
-      "pan_number",
-      "fssai_license_number",
-      "billing_name",
-      "gst_percentage",
-      "service_charge_percentage",
-    ],
-  },
-
-  // 6. Subscription
-  {
-    title: "Subscription",
-    component: <SubscriptionBillingBlock />,
-    fields: [
-      "plan_id",
-      "billing_cycle",
-      "base_price",
-      "final_price",
-      "discount_percentage",
-      "subscription_start_date",
-      "subscription_end_date",
-      "payment_status",
-      "payment_mode",
-      "payment_ref_number",
-      "invoice_generation_required",
-    ],
-  },
-
-  //   7. Feature Access
-  {
-    title: "Feature Access",
-    component: <FeatureAccessBlock />,
-    fields: [
-      "enabled_modules",
-    ],
-  },
-
-  //   8. User Roles
-  {
-    title: "User Roles",
-    component: <UserRoleSetupBlock />,
-    fields: [
-      "admin_name", // (UI shows admin user name again)
-      "login_method",
-      "role_assignment_enabled",
-    ],
-  },
-
-  //   9. Branding
-  {
-    title: "Branding",
-    component: <BrandingCustomizationBlock />,
-    fields: [
-      "restaurant_logo",
-      "brand_color",
-      "invoice_header_file",
-      "invoice_footer_file",
-      "terms_conditions_text",
-      "support_contact_number",
-    ],
-  },
-
-  //   10. Compliance
-  {
-    title: "Compliance",
-    component: <ComplianceAgreementsBlock />,
-    fields: [
-      "agreement_accepted",
-      "acceptance_date",
-      "kyc_documents",
-    ],
-  },
-
-  //   11. Admin Tracking
-  {
-    title: "Admin Tracking",
-    component: <AdminTrackingBlock />,
-    fields: [
-      "onboarding_status",
-      "internal_notes",
-    ],
-  },
-
-  //   12. Future Enhancements
-  {
-    title: "Future Enhancements",
-    component: <FutureEnhancementsBlock />,
-    fields: [
-      "franchise_parent_id",
-      "region_cluster",
-      "sales_representative",
-      "referral_source",
-      "go_live_date",
-    ],
-  },
-];
-
-const sectionHasError = (section: any) => {
-  if (!section.fields) return false; // for sections without mapping
-
-  return section.fields.some((field: string) => errors[field]);
-};
-
-  // ✅ Load draft data into form when screen opens with a draftId
   useEffect(() => {
     const loadDraft = async () => {
       if (!draftId) return;
-
       const drafts = await getDrafts(DRAFT_KEYS.ADD_NEW_CLIENT);
       const selected = drafts.find((d: any) => d.id === draftId);
-
       if (selected) {
         Object.keys(selected.data).forEach((key) => {
           updateField(key, selected.data[key]);
         });
       }
     };
-
     loadDraft();
   }, [draftId]);
 
   useEffect(() => {
-  const loadClient = async () => {
-    if (mode === "create" || !clientId) return;
-
-    try {
-      const data = await getClientById(clientId as string);
-
-      console.log("  CLIENT DATA:", data);
-
-      Object.keys(data).forEach((key) => {
-        if (key === "latitude") {
-          updateField("google_latitude", data[key]);
-        } else if (key === "longitude") {
-          updateField("google_longitude", data[key]);
-        } else {
-          updateField(key, data[key]);
+    const normalizeClientValue = (key: string, value: any) => {
+      if (value === null || value === undefined) {
+        if (key === "enabled_modules" || key === "roles" || key === "kyc_documents") {
+          return [];
         }
-      });
 
-    } catch (err) {
-      console.log(" Load client error:", err);
-    }
-  };
+        if (key === "agreement_accepted" || key === "role_assignment_enabled") {
+          return "No";
+        }
 
-  loadClient();
-}, [mode, clientId]);
+        if (
+          key === "invoice_generation_required" ||
+          key === "seating_enabled" ||
+          key === "table_management_enabled" ||
+          key === "floors_enabled" ||
+          key === "kds_required"
+        ) {
+          return false;
+        }
 
-  // ── Opens the modal (or skips it when updating an existing draft) ──────────
+        return "";
+      }
+
+      if (
+        [
+          "agreement_accepted",
+          "role_assignment_enabled",
+          "invoice_generation_required",
+          "seating_enabled",
+          "table_management_enabled",
+          "floors_enabled",
+          "kds_required",
+        ].includes(key)
+      ) {
+        return value === true ||
+          String(value).toLowerCase() === "yes" ||
+          String(value).toLowerCase() === "true"
+          ? "Yes"
+          : "No";
+      }
+
+      if (key === "billing_cycle") {
+        const normalized = String(value || "").trim().toLowerCase();
+        if (!normalized) return "";
+        return normalized;
+      }
+
+      if (key === "login_method") {
+        const normalized = String(value || "").trim().toLowerCase();
+        if (normalized === "password") return "Password";
+        if (normalized === "otp") return "OTP";
+        if (normalized === "both") return "Both";
+        return value;
+      }
+
+      if (key === "seating_type") {
+        if (!value) return [];
+        if (Array.isArray(value)) return value;
+
+        return String(value)
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean);
+      }
+
+      if (key === "outlet_type") {
+        if (!value) return [];
+        if (Array.isArray(value)) return value;
+
+        return String(value)
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean);
+      }
+
+      if (key === "kyc_document_path") {
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed)) {
+            return parsed.map((item: any) =>
+              typeof item === "string"
+                ? { uri: item, name: item.split("/").pop() || item }
+                : item
+            );
+          }
+        } catch {
+          return [
+            {
+              uri: value,
+              name: String(value).split("/").pop() || String(value),
+            },
+          ];
+        }
+      }
+
+      return value;
+    };
+
+    const loadClient = async () => {
+      if (!clientId) return;
+      try {
+        const data = await getClientById(clientId as string);
+
+        console.log("🔥 GET CLIENT DATA:", data);
+
+        if (data?.kyc_document_path) {
+          data.kyc_documents = normalizeClientValue("kyc_document_path", data.kyc_document_path);
+        }
+
+        Object.keys(data).forEach((key) => {
+          const normalized = normalizeClientValue(key, data[key]);
+
+          if (key === "latitude") {
+            updateField("google_latitude", normalized);
+          } else if (key === "longitude") {
+            updateField("google_longitude", normalized);
+          } else if (key !== "kyc_document_path") {
+            updateField(key, normalized);
+          }
+        });
+      } catch (err) {
+        console.log("Load client error:", err);
+      }
+    };
+    loadClient();
+  }, [mode, clientId]);
+
   const handleSaveDraftPress = () => {
     if (draftId) {
-      // Updating an existing draft — no need to re-enter a name
       handleConfirmSave(undefined);
     } else {
-      // Pre-fill with restaurant_brand_name if already typed in the form
       setDraftName(form.restaurant_brand_name || "");
       setModalVisible(true);
     }
   };
 
-  // ── Actual save logic, called after the user confirms the modal ────────────
   const handleConfirmSave = async (nameOverride?: string) => {
     const nameToUse = nameOverride !== undefined ? nameOverride : draftName.trim();
-
-    if (!nameToUse && !draftId) {
-      // Name is required for new drafts
-      return;
-    }
+    if (!nameToUse && !draftId) return;
 
     setIsSaving(true);
     setModalVisible(false);
 
     try {
-      // Merge the chosen name into the form data so it shows up in the drafts list
       const formWithName = nameToUse
         ? { ...form, draft_label: nameToUse }
         : form;
@@ -310,19 +353,13 @@ const sectionHasError = (section: any) => {
           data: formWithName,
           createdAt: new Date().toISOString(),
         });
-        console.log("Draft UPDATED for id:", draftId);
       } else {
         const saved = await saveDraft(DRAFT_KEYS.ADD_NEW_CLIENT, formWithName);
-        console.log("New draft SAVED:", JSON.stringify(saved, null, 2));
       }
-
-      const allDrafts = await getDrafts(DRAFT_KEYS.ADD_NEW_CLIENT);
-      console.log("=== DRAFTS IN STORAGE AFTER SAVE ===", allDrafts.length);
 
       alert(`Draft "${nameToUse || "Untitled"}" saved!`);
       navigation.navigate("SavedDrafts");
     } catch (err) {
-      console.error("Save draft error:", err);
       alert("Error saving draft: " + err);
     } finally {
       setIsSaving(false);
@@ -333,20 +370,21 @@ const sectionHasError = (section: any) => {
   const cleanNumber = (num: string) => {
     if (!num) return "";
     const digits = num.replace(/\D/g, "");
-    if (digits.length === 12 && digits.startsWith("91")) {
-      return digits.slice(2);
-    }
+    if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
     return digits;
   };
 
   const handleSubmit = async () => {
-    console.log("  FORM DATA:", form);
     if (isSubmitting.current) return;
     isSubmitting.current = true;
 
     try {
-      const isValid = validate();
+      // FIX: pass mode so password validation is skipped in edit/view
+      const isValid = validate(mode);
       if (!isValid) return;
+
+      console.log("🔥 seating_type BEFORE SUBMIT:", form.seating_type);
+      console.log("🔥 BILLING CYCLE AT SUBMIT:", form.billing_cycle);
 
       const payload = {
         restaurant_brand_name: form.restaurant_brand_name,
@@ -358,14 +396,13 @@ const sectionHasError = (section: any) => {
         email_primary: form.email_primary,
         mobile_secondary: form.mobile_secondary,
         email_secondary: form.email_secondary,
-
         admin_name: form.admin_name,
         admin_phone: form.admin_phone,
         admin_email: form.admin_email,
         admin_username: form.admin_username,
-        admin_password: form.admin_password,
+        // FIX: never send password in edit/view — backend keeps existing hash
+        ...(mode === "create" && { admin_password: form.admin_password }),
         date_of_joining: form.date_of_joining,
-
         address_line1: form.address_line1,
         address_line2: form.address_line2,
         city: form.city,
@@ -375,22 +412,20 @@ const sectionHasError = (section: any) => {
         latitude: form.google_latitude,
         longitude: form.google_longitude,
         time_zone: form.time_zone,
-
-        number_of_outlets: form.number_of_outlets,
+        max_outlets_allowed: form.max_outlets_allowed,
         outlet_type: form.outlet_type,
+        seating_type: form.seating_type,
         seating_enabled: form.seating_enabled,
         table_management_enabled: form.table_management_enabled,
         number_of_tables: form.number_of_tables,
         floors_enabled: form.floors_enabled,
         kds_required: form.kds_required,
-
         gst_number: form.gst_number,
         pan_number: form.pan_number,
         fssai_license_number: form.fssai_license_number,
         billing_name: form.billing_name,
         gst_percentage: form.gst_percentage,
         service_charge_percentage: form.service_charge_percentage,
-
         plan_id: form.plan_id,
         billing_cycle: form.billing_cycle,
         base_price: form.base_price,
@@ -402,27 +437,20 @@ const sectionHasError = (section: any) => {
         payment_mode: form.payment_mode,
         payment_ref_number: form.payment_ref_number,
         invoice_generation_required: form.invoice_generation_required,
-
-        
         enabled_modules: form.enabled_modules,
-
         role_assignment_enabled: form.role_assignment_enabled,
         login_method: form.login_method,
-
         restaurant_logo: form.restaurant_logo,
         brand_color: form.brand_color,
         invoice_header_file: form.invoice_header_file,
         invoice_footer_file: form.invoice_footer_file,
         terms_conditions_text: form.terms_conditions_text,
         support_contact_number: form.support_contact_number,
-
         agreement_accepted: form.agreement_accepted,
         acceptance_date: form.acceptance_date,
         kyc_documents: form.kyc_documents,
-
         onboarding_status: form.onboarding_status,
         internal_notes: form.internal_notes,
-
         franchise_parent_id: form.franchise_parent_id,
         region_cluster: form.region_cluster,
         sales_representative: form.sales_representative,
@@ -435,26 +463,14 @@ const sectionHasError = (section: any) => {
         return;
       }
 
-      console.log("  FULL PAYLOAD:", payload);
+      if (mode === "create") await createClientOnboarding(payload);
+      if (mode === "edit") await updateClient(clientId as string, payload);
 
-      if (mode === "create") {
-         await createClientOnboarding(payload);
-      }
-
-      if (mode === "edit") {
-         await updateClient(clientId as string, payload);
-      }
-
-      // ✅ Delete only the current draft after successful submit
       if (draftId) {
         await deleteDraft(DRAFT_KEYS.ADD_NEW_CLIENT, draftId as string);
       }
 
-      alert(
-        mode === "edit"
-          ? "Client Updated Successfully!"
-          : "Client Onboarded Successfully!"
-      );
+      alert(mode === "edit" ? "Client Updated Successfully!" : "Client Onboarded Successfully!");
       navigation.replace("AdminDashboard", { refresh: true });
     } catch (error: any) {
       alert("Failed to onboard client");
@@ -481,14 +497,9 @@ const sectionHasError = (section: any) => {
   const handleCancel = () => {
     Object.keys(form).forEach((key) => {
       const value = form[key];
-
-      if (Array.isArray(value)) {
-        updateField(key, []);
-      } else if (typeof value === "boolean") {
-        updateField(key, false);
-      } else {
-        updateField(key, "");
-      }
+      if (Array.isArray(value)) updateField(key, []);
+      else if (typeof value === "boolean") updateField(key, false);
+      else updateField(key, "");
     });
 
     if (
@@ -501,180 +512,148 @@ const sectionHasError = (section: any) => {
     }
   };
 
-    return (
-    <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
-
-      {/* 🔒 STATIC HEADER */}
-      <View style={styles.header}>
-
-  {/* LEFT: BACK + TITLE */}
-  <View style={styles.headerLeft}>
-    {!(user?.role?.toLowerCase() === "admin" || user?.role?.toLowerCase() === "client") && (
-  <Pressable
-    style={({ pressed }) => [
-      styles.iconBtn,
-      pressed && { backgroundColor: "#f1f5f9" }
-    ]}
-    onPress={() => {
-      navigation.replace("AdminDashboard");
-    }}
-  >
-    <Ionicons name="arrow-back" size={22} color="#374151" />
-  </Pressable>
-)}
-
-<Text style={styles.headerTitle}>
-  {user?.role?.toLowerCase() === "client" || 
-   user?.role?.toLowerCase() === "admin"
-    ? "Manage Outlets"
-    : mode === "edit"
-    ? "Edit Client"
-    : mode === "view"
-    ? "Client Details"
-    : "Add New Client"}
-</Text>
-    </View>
-
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-
-  {/* VIEW MODE → EDIT + DELETE */}
-  {mode === "view" && (
-    <>
+  // ── Header action buttons (view mode) — responsive wrap
+  const renderViewModeActions = () => (
+    <View style={[
+      styles.headerViewActions,
+      isSmallPhone && styles.headerViewActionsSmall,
+    ]}>
       <Pressable
         onPress={() => setDeleteModalVisible(true)}
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 7,
-          borderRadius: 8,
-          backgroundColor: "#fee2e2",
-          borderWidth: 1,
-          borderColor: "#fca5a5",
-        }}
+        style={[styles.deleteHeaderBtn, isSmallPhone && styles.headerBtnSmall]}
       >
-        <Text style={{ color: "#dc2626", fontWeight: "600" }}>
-          Delete
+        <Text style={[styles.deleteHeaderBtnText, isSmallPhone && styles.headerBtnTextSmall]}>
+          {isSmallPhone ? "🗑" : "Delete"}
         </Text>
       </Pressable>
-
       <Pressable
-        onPress={() =>
-          navigation.replace("ClientOnboarding", { mode: "edit", clientId })
-        }
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 7,
-          borderRadius: 8,
-          backgroundColor: "#2563eb",
-        }}
+        onPress={() => navigation.replace("ClientOnboarding", { mode: "edit", clientId })}
+        style={[styles.editHeaderBtn, isSmallPhone && styles.headerBtnSmall]}
       >
-        <Text style={{ color: "#fff", fontWeight: "600" }}>
-          Edit
+        <Text style={[styles.editHeaderBtnText, isSmallPhone && styles.headerBtnTextSmall]}>
+          {isSmallPhone ? "✏️" : "Edit"}
         </Text>
       </Pressable>
-    </>
-  )}
+    </View>
+  );
 
-  {/* EDIT / CREATE → SAVE DRAFT */}
-  {(mode === "edit" || mode === "create") && (
-    <Pressable
-      style={({ pressed }) => [
-        styles.saveDraftBtn,
-        pressed && { opacity: 0.75 },
-      ]}
-      onPress={handleSaveDraftPress}
-      disabled={isSaving}
-    >
-      <Text style={styles.saveDraftBtnText}>
-        {isSaving ? "Saving…" : "Save Draft"}
-      </Text>
-    </Pressable>
-  )}
- </View>
-</View>
+  return (
+    <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
 
-      {/* 🔄 SCROLLABLE FORM */}
+      {/* ── STATIC HEADER ── */}
+      <View style={[styles.header, isSmallPhone && styles.headerSmall]}>
+        <View style={styles.headerLeft}>
+          {!(user?.role?.toLowerCase() === "admin" || user?.role?.toLowerCase() === "client") && (
+            <Pressable
+              style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: "#f1f5f9" }]}
+              onPress={() => navigation.replace("AdminDashboard")}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <IconArrowBack size={isSmallPhone ? 20 : 22} color="#374151" />
+            </Pressable>
+          )}
 
+          <Text style={[styles.headerTitle, isSmallPhone && styles.headerTitleSmall]} numberOfLines={1}>
+            {user?.role?.toLowerCase() === "client" || user?.role?.toLowerCase() === "admin"
+              ? "Manage Outlets"
+              : mode === "edit"
+              ? "Edit Client"
+              : mode === "view"
+              ? "Client Details"
+              : "Add New Client"}
+          </Text>
+        </View>
+
+        <View style={[styles.headerRight, isSmallPhone && styles.headerRightSmall]}>
+          {mode === "view" && renderViewModeActions()}
+
+          {(mode === "edit" || mode === "create") && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.saveDraftBtn,
+                isSmallPhone && styles.saveDraftBtnSmall,
+                pressed && { opacity: 0.75 },
+              ]}
+              onPress={handleSaveDraftPress}
+              disabled={isSaving}
+            >
+              <Text style={[styles.saveDraftBtnText, isSmallPhone && styles.saveDraftBtnTextSmall]}>
+                {isSaving ? "Saving…" : isSmallPhone ? "Draft" : "Save Draft"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {/* ── SCROLLABLE FORM ── */}
       <ScrollView
-  contentContainerStyle={styles.container}
-  showsVerticalScrollIndicator={false}
->
-  {sections.map((sec, index) => (
-    <Accordion
-      key={index}
-      title={`${index + 1}. ${sec.title}`}
-      isOpen={activeSection === index}
-      hasError={sectionHasError(sec)}
-      onToggle={() => {
-        // ✅ Proper toggle behavior
-        if (activeSection === index) {
-          // collapse if already open
-          setActiveSection(-1);
-        } else {
-          // allow next step + previous
-          setActiveSection(index);
-        }
-      }}
-    >
-      {React.cloneElement(sec.component, { mode })}
+        contentContainerStyle={[
+          styles.container,
+          isTablet && styles.containerTablet,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {sections.map((sec, index) => (
+          <Accordion
+            key={index}
+            title={`${index + 1}. ${sec.title}`}
+            isOpen={activeSection === index}
+            hasError={sectionHasError(sec)}
+            onToggle={() => {
+              if (activeSection === index) setActiveSection(-1);
+              else setActiveSection(index);
+            }}
+          >
+            {React.cloneElement(sec.component, { mode })}
 
-      {/* NEXT BUTTON */}
-      {mode !== "view" && activeSection === index && index < sections.length - 1 && (
-        <Pressable
-          style={styles.nextButton}
-          onPress={() => setActiveSection(index + 1)}
-        >
-          <Text style={styles.nextText}>Next</Text>
-        </Pressable>
-      )}
-    </Accordion>
-  ))}
+            {mode !== "view" && activeSection === index && index < sections.length - 1 && (
+              <Pressable
+                style={[styles.nextButton, isSmallPhone && styles.nextButtonSmall]}
+                onPress={() => setActiveSection(index + 1)}
+              >
+                <Text style={styles.nextText}>Next →</Text>
+              </Pressable>
+            )}
+          </Accordion>
+        ))}
 
-  {/* FINAL ACTION BUTTONS */}
-{mode !== "view" && (
-  <View style={styles.actions}>
-    <Pressable style={styles.cancelButton} onPress={handleCancel}>
-      <Text style={styles.cancelText}>Cancel</Text>
-    </Pressable>
+        {mode !== "view" && (
+          <View style={[styles.actions, isSmallPhone && styles.actionsSmall]}>
+            <Pressable style={styles.cancelButton} onPress={handleCancel}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable style={styles.submitButton} onPress={handleSubmit}>
+              <Text style={styles.submitText}>
+                {mode === "edit" ? "Update Client" : "Submit"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
 
-    <Pressable style={styles.submitButton} onPress={handleSubmit}>
-      <Text style={styles.submitText}>
-        {mode === "edit" ? "Update Client" : "Submit"}
-      </Text>
-    </Pressable>
-  </View>
-)}
-</ScrollView>
-
-     {/* ── Save Draft Name Modal ──────────────────────────────────────────── */}
+      {/* ── SAVE DRAFT MODAL ── */}
       <Modal
         visible={modalVisible}
         transparent
         animationType="fade"
         onRequestClose={() => setModalVisible(false)}
       >
-        {/* Dim backdrop — centres the card */}
         <View style={styles.modalOverlay}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={{ width: "100%", alignItems: "center" }}
           >
-            <View style={styles.modalCard}>
-
-              {/* Top row: title + close X */}
+            <View style={[styles.modalCard, { width: modalCardWidth }]}>
               <View style={styles.modalTitleRow}>
                 <Text style={styles.modalTitle}>Save Draft</Text>
                 <Pressable
                   onPress={() => { setModalVisible(false); setDraftName(""); }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
                   <Text style={styles.modalClose}>✕</Text>
                 </Pressable>
               </View>
-
-              <Text style={styles.modalSubtitle}>
-                Restaurant owner or restaurant name
-              </Text>
-
-              {/* Input */}
+              <Text style={styles.modalSubtitle}>Restaurant owner or restaurant name</Text>
               <TextInput
                 style={styles.input}
                 placeholder="e.g. Spice Garden or Rajan Kumar"
@@ -683,13 +662,9 @@ const sectionHasError = (section: any) => {
                 onChangeText={setDraftName}
                 autoFocus
                 returnKeyType="done"
-                onSubmitEditing={() => {
-                  if (draftName.trim().length >= 2) handleConfirmSave();
-                }}
+                onSubmitEditing={() => { if (draftName.trim().length >= 2) handleConfirmSave(); }}
                 maxLength={60}
               />
-
-              {/* Footer buttons */}
               <View style={styles.modalFooter}>
                 <Pressable
                   style={({ pressed }) => [styles.modalBtnCancel, pressed && { opacity: 0.7 }]}
@@ -697,7 +672,6 @@ const sectionHasError = (section: any) => {
                 >
                   <Text style={styles.modalBtnCancelText}>Cancel</Text>
                 </Pressable>
-
                 <Pressable
                   style={({ pressed }) => [
                     styles.modalBtnConfirm,
@@ -710,13 +684,12 @@ const sectionHasError = (section: any) => {
                   <Text style={styles.modalBtnConfirmText}>Save</Text>
                 </Pressable>
               </View>
-
             </View>
           </KeyboardAvoidingView>
         </View>
       </Modal>
 
-           {/* ── Delete Confirmation Modal ──────────────────────────────────────── */}
+      {/* ── DELETE CONFIRMATION MODAL ── */}
       <Modal
         visible={deleteModalVisible}
         transparent
@@ -724,34 +697,25 @@ const sectionHasError = (section: any) => {
         onRequestClose={() => setDeleteModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { width: SCREEN_WIDTH * 0.82 }]}>
-
-            {/* Icon + Title */}
-            <View style={{ alignItems: "center", marginBottom: 12 }}>
-              <View style={{
-                width: 48, height: 48, borderRadius: 24,
-                backgroundColor: "#fee2e2",
-                alignItems: "center", justifyContent: "center",
-                marginBottom: 10,
-              }}>
-                <Text style={{ fontSize: 22 }}>🗑️</Text>
+          <View style={[styles.modalCard, styles.deleteModalCard, { width: modalCardWidth }]}>
+            {/* Icon + title */}
+            <View style={styles.deleteIconWrap}>
+              <View style={styles.deleteIconCircle}>
+                <Text style={styles.deleteIconEmoji}>🗑️</Text>
               </View>
-              <Text style={{ fontSize: 16, fontWeight: "700", color: "#111" }}>
-                Delete Client?
-              </Text>
+              <Text style={styles.deleteModalTitle}>Delete Client?</Text>
             </View>
 
-            <Text style={{ fontSize: 13, color: "#6b7280", textAlign: "center", marginBottom: 20, lineHeight: 20 }}>
+            <Text style={styles.deleteModalBody}>
               This will permanently remove the client and all their data. This action cannot be undone.
             </Text>
 
-            {/* Buttons */}
-            <View style={styles.modalFooter}>
+            <View style={[styles.modalFooter, styles.deleteModalFooter]}>
               <Pressable
                 style={({ pressed }) => [
                   styles.modalBtnCancel,
-                  { flex: 1, justifyContent: "center" },
-                  pressed && { opacity: 0.7 }
+                  styles.deleteModalCancelBtn,
+                  pressed && { opacity: 0.7 },
                 ]}
                 onPress={() => setDeleteModalVisible(false)}
                 disabled={isDeleting}
@@ -761,22 +725,18 @@ const sectionHasError = (section: any) => {
 
               <Pressable
                 style={({ pressed }) => [
-                  {
-                    flex: 1, paddingVertical: 9, borderRadius: 8,
-                    alignItems: "center", justifyContent: "center",
-                    backgroundColor: isDeleting ? "#fca5a5" : "#dc2626",
-                  },
+                  styles.deleteConfirmBtn,
+                  isDeleting && styles.deleteConfirmBtnDisabled,
                   pressed && !isDeleting && { opacity: 0.85 },
                 ]}
                 onPress={handleDeleteConfirm}
                 disabled={isDeleting}
               >
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>
+                <Text style={styles.deleteConfirmBtnText}>
                   {isDeleting ? "Deleting…" : "Yes, Delete"}
                 </Text>
               </Pressable>
             </View>
-
           </View>
         </View>
       </Modal>
@@ -793,8 +753,7 @@ function Section({ title, children }: any) {
   );
 }
 
-
-export default function ClientOnboarding(props:any) {
+export default function ClientOnboarding(props: any) {
   return (
     <OnboardingProvider>
       <OnboardingScreen {...props} />
@@ -802,45 +761,116 @@ export default function ClientOnboarding(props:any) {
   );
 }
 
+// ── Styles ────────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  container: { padding: 16 },
+  // ── Form container ────────────────────────────────────────────────────────────
+  container: {
+    padding: 14,
+    paddingBottom: 32,
+  },
+  containerTablet: {
+    padding: 20,
+    paddingBottom: 40,
+  },
 
-  nextButton: {
-  marginTop: 12,
-  backgroundColor: "#2f6fed",
-  padding: 12,
-  borderRadius: 8,
-  alignItems: "center",
-},
-
-nextText: {
-  color: "#fff",
-  fontWeight: "600",
-},
-
+  // ── Header ────────────────────────────────────────────────────────────────────
   header: {
-    height: 60,
+    minHeight: 56,
     backgroundColor: "#fff",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderColor: "#eee",
     elevation: 3,
+    flexWrap: "nowrap",
   },
-
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
+  headerSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    minHeight: 50,
   },
 
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  headerRightSmall: {
+    gap: 6,
   },
 
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#111",
+    flexShrink: 1,
+  },
+  headerTitleSmall: {
+    fontSize: 15,
+  },
+
+  iconBtn: {
+    padding: 6,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+
+  // ── View mode header buttons ─────────────────────────────────────────────────
+  headerViewActions: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  headerViewActionsSmall: {
+    gap: 6,
+  },
+  deleteHeaderBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: "#fee2e2",
+    borderWidth: 1,
+    borderColor: "#fca5a5",
+  },
+  deleteHeaderBtnText: {
+    color: "#dc2626",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  editHeaderBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: "#2563eb",
+  },
+  editHeaderBtnText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  headerBtnSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 7,
+  },
+  headerBtnTextSmall: {
+    fontSize: 14,
+  },
+
+  // ── Save draft button ─────────────────────────────────────────────────────────
   saveDraftBtn: {
     backgroundColor: "#EEF2FF",
     paddingHorizontal: 14,
@@ -849,40 +879,46 @@ nextText: {
     borderWidth: 1,
     borderColor: "#C7D2FE",
   },
+  saveDraftBtnSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   saveDraftBtnText: {
     color: "#3730A3",
     fontWeight: "600",
     fontSize: 13,
   },
-
-  headerActions: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 16,
-},
-
-backText: {
-  color: "#6b7280",
-  fontWeight: "600",
-},
-
-iconBtn: {
-  padding: 6,
-  borderRadius: 8,
-},
-
-  sectionTitle: { fontSize: 18, fontWeight: "600", marginBottom: 10 },
-
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
-    elevation: 2,
+  saveDraftBtnTextSmall: {
+    fontSize: 12,
   },
 
-  actions: { flexDirection: "row", gap: 10, marginTop: 10 },
+  // ── Form elements ─────────────────────────────────────────────────────────────
+  nextButton: {
+    marginTop: 14,
+    backgroundColor: "#2f6fed",
+    padding: 13,
+    borderRadius: 9,
+    alignItems: "center",
+  },
+  nextButtonSmall: {
+    padding: 11,
+    marginTop: 10,
+  },
+  nextText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 14,
+  },
 
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  actionsSmall: {
+    gap: 8,
+    marginTop: 8,
+  },
   cancelButton: {
     flex: 1,
     padding: 14,
@@ -892,9 +928,10 @@ iconBtn: {
     borderColor: "#ccc",
     backgroundColor: "#fff",
   },
-
-  cancelText: { color: "#333", fontWeight: "600" },
-
+  cancelText: {
+    color: "#333",
+    fontWeight: "600",
+  },
   submitButton: {
     flex: 1,
     padding: 14,
@@ -902,71 +939,75 @@ iconBtn: {
     alignItems: "center",
     backgroundColor: "#2f6fed",
   },
-  submitText: { color: "#fff", fontWeight: "600" },
+  submitText: {
+    color: "#fff",
+    fontWeight: "600",
+  },
 
+  // ── Modal overlay ──────────────────────────────────────────────────────────────
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(0,0,0,0.48)",
     justifyContent: "center",
     alignItems: "center",
+    padding: 16,
   },
 
+  // ── Modal card — base (width set dynamically) ─────────────────────────────────
   modalCard: {
-    width: SCREEN_WIDTH * 0.78,   // 78% of screen — compact on every device
     backgroundColor: "#fff",
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 16,
+    padding: 20,
     elevation: 10,
     shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
   },
 
-  // Title row with close X
+  // ── Save draft modal ──────────────────────────────────────────────────────────
   modalTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 4,
+    marginBottom: 6,
   },
   modalTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: "#111",
   },
   modalClose: {
-    fontSize: 14,
+    fontSize: 16,
     color: "#9CA3AF",
     fontWeight: "500",
+    padding: 4,
   },
   modalSubtitle: {
     fontSize: 12,
     color: "#9CA3AF",
     marginBottom: 14,
   },
-
   input: {
     borderWidth: 1,
     borderColor: "#D1D5DB",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
+    borderRadius: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontSize: 14,
     color: "#111",
     backgroundColor: "#F9FAFB",
-    marginBottom: 14,
+    marginBottom: 16,
   },
-
   modalFooter: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: 8,
+    gap: 10,
   },
   modalBtnCancel: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 18,
+    borderRadius: 9,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#E5E7EB",
@@ -978,9 +1019,9 @@ iconBtn: {
     color: "#555",
   },
   modalBtnConfirm: {
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 20,
+    borderRadius: 9,
     alignItems: "center",
     backgroundColor: "#2f6fed",
   },
@@ -991,5 +1032,78 @@ iconBtn: {
     fontSize: 13,
     fontWeight: "600",
     color: "#fff",
+  },
+
+  // ── Delete modal ──────────────────────────────────────────────────────────────
+  deleteModalCard: {
+    alignItems: "stretch",
+  },
+  deleteIconWrap: {
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  deleteIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#fee2e2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  deleteIconEmoji: {
+    fontSize: 24,
+  },
+  deleteModalTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#111",
+    textAlign: "center",
+  },
+  deleteModalBody: {
+    fontSize: 13,
+    color: "#6b7280",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 22,
+    paddingHorizontal: 4,
+  },
+  deleteModalFooter: {
+    justifyContent: "space-between",
+  },
+  deleteModalCancelBtn: {
+    flex: 1,
+    justifyContent: "center",
+    marginRight: 8,
+  },
+  deleteConfirmBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#dc2626",
+  },
+  deleteConfirmBtnDisabled: {
+    backgroundColor: "#fca5a5",
+  },
+  deleteConfirmBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#fff",
+  },
+
+  // ── Section (legacy helper) ───────────────────────────────────────────────────
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginBottom: 10,
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    elevation: 2,
   },
 });

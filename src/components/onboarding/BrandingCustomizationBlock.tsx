@@ -21,9 +21,8 @@ export default function BrandingCustomizationBlock({ mode }: any) {
           value={form.restaurant_logo}
           onChange={(file: any) =>
             updateField("restaurant_logo", file)
-           
           }
-           disabled={mode === "view"}
+          disabled={mode === "view"}
         />
 
         <FileUpload
@@ -32,6 +31,7 @@ export default function BrandingCustomizationBlock({ mode }: any) {
           onChange={(file: any) =>
             updateField("invoice_header_file", file)
           }
+          disabled={mode === "view"}
         />
 
         <FileUpload
@@ -40,6 +40,7 @@ export default function BrandingCustomizationBlock({ mode }: any) {
           onChange={(file: any) =>
             updateField("invoice_footer_file", file)
           }
+          disabled={mode === "view"}
         />
 
       </FormGrid>
@@ -58,7 +59,7 @@ export default function BrandingCustomizationBlock({ mode }: any) {
             updateField("brand_color", v)
           }
           error={errors.brand_color}
-           disabled={mode === "view"}
+          disabled={mode === "view"}
         />
 
         <TextField
@@ -75,10 +76,9 @@ export default function BrandingCustomizationBlock({ mode }: any) {
           label="Support Contact Number"
           value={form.support_contact_number}
           onChange={(v: string) => {
-             if (mode === "view") return;
+            if (mode === "view") return;
             updateField("support_contact_number", v);
 
-            // extract country code (ex: +91)
             const code = v.match(/^\+\d+/)?.[0] || "";
             updateField("support_country_code", code);
           }}

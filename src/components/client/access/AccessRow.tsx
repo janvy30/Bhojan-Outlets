@@ -1,13 +1,29 @@
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
+
+/* ================================================================
+   MANAGER-ONLY ACTIONS
+   Actions ONLY MANAGER can toggle — all other roles get a grey block.
+================================================================ */
+
 export default function AccessRow({
   moduleName,
   action,
   roles,
   accessState,
   toggleSingleAccess,
-  actionsList
-}: any) {
+  actionsList,
+  isGuestRole,
+}: {
+  moduleName: string
+  action: string
+  roles: string[]
+  accessState: Record<string, Record<string, { allowed: boolean; is_enabled: boolean; is_default: boolean }>>
+  toggleSingleAccess: (action: string, role: string) => void
+  actionsList: any[]
+  isGuestRole: (role: string) => boolean
+}) {
+  const actionMeta = actionsList.find((a: any) => a.action_name === action)
 
   return (
     <View style={styles.row}>
@@ -46,8 +62,10 @@ export default function AccessRow({
           );
         }
 
-        // 🚫 BLOCK (NON-DEFAULT ONLY)
-        if (data?.is_default === false) {
+        const isGuest = isGuestRole(role);
+
+        // 🚫 BLOCK ONLY FOR NON-GUEST
+        if (!isGuest && data?.is_default === false) {
           return (
             <View key={role} style={styles.checkboxContainer}>
               <View style={styles.blockBox} />

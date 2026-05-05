@@ -38,11 +38,13 @@ const mapClient = (client: any): ClientRecord => ({
   email: client.email || "-",
   outlets: client.outlets ?? "-",
   payment_status: client.payment_status || "-",
+  // FIX: subscription status is now stored as "ACTIVE"/"INACTIVE" not "PAID"
+  // Also preserve onboarding_status if present, otherwise use subscription status directly
   status: client.onboarding_status
     ? client.onboarding_status
-    : client.status === "PAID"
+    : (client.status === "ACTIVE" || client.status === "PAID")
       ? "ACTIVE"
-      : "INACTIVE",
+      : client.status || "INACTIVE",
   onboarding_date: formatDate(client.onboarding_date || client.created_at),
   last_paid: formatDate(client.last_paid_date || client.last_payment_date),
   next_renewal: formatDate(client.next_renewal || client.next_renewal_date),

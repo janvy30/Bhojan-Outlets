@@ -45,9 +45,10 @@ export const checkDuplicateRestaurant = async (name: string, pin: string) => {
 ================================ */
 export const getPlans = async () => {
   try {
-    console.log("📦 Fetching subscription plans...");
+    console.log(" Fetching subscription plans...");
 
-    const response = await api.get("/permissions/all-plans-actions");
+    const response = await api.get("/plans");
+   
 
     if (!response.data?.success) {
       console.warn("⚠️ No plans returned from backend");
@@ -60,8 +61,8 @@ export const getPlans = async () => {
 
     //   NORMALIZE FOR DROPDOWN
     return plans.map((p: any) => ({
-      id: p.plan_id,
-      name: p.plan_name,
+      id: p.id,
+      name: p.name,
     }));
 
   } catch (error: any) {

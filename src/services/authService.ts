@@ -37,12 +37,17 @@ const normalizePhone = (phone: string) => {
  * ============================================================
  */
 const handleError = (error: any, fallback: string): never => {
-  const message =
-    error?.response?.data?.message ||
-    error?.message ||
-    fallback;
+  const isNetworkError =
+    !error?.response &&
+    (error?.code === "ERR_NETWORK" || error?.message === "Network Error");
 
-  console.error("API ERROR:", message);
+  const message = isNetworkError
+    ? "Cannot reach the server. Please keep the backend running and reconnect the Android dev bridge if this is a local build."
+    : error?.response?.data?.message ||
+      error?.message ||
+      fallback;
+
+  console.warn("API ERROR:", message);
 
   throw new Error(message);
 };

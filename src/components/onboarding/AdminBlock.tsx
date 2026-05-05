@@ -7,29 +7,47 @@ import DateField from "../inputs/DateField";
 import FormGrid from "../layout/FormGrid";
 
 export default function AdminBlock({ mode }: any) {
-  const { form, updateField, errors } = useOnboarding();
+  const { form, updateField, errors, setErrors } = useOnboarding();
+
+  // In edit/view mode, always show a fixed masked value so the real
+  // password is never exposed. The actual password value in the form
+  // is untouched — we just display dots in the field.
+  const isPasswordEditable = mode === "create";
+  const passwordDisplayValue = isPasswordEditable
+    ? form.admin_password          // create → show what user types
+    : "••••••••";                  // edit/view → always show masked dots
 
   return (
     <FormGrid>
 
-      {/* Admin Name */}
+      {/* ── Admin Name ── */}
       <TextField
         label="Admin Name"
         required
         value={form.admin_name}
         onChange={(v: string) => {
-          updateField("admin_name", v);
-          
-          //   BREAK SYNC
+          const filtered = v.replace(/[^a-zA-Z0-9 ]/g, "");
+          updateField("admin_name", filtered);
+
           if (!form.admin_name_manual) {
             updateField("admin_name_manual", true);
           }
         }}
+
+        onBlur={() => {
+          if (form.admin_name && !/[A-Za-z]/.test(form.admin_name)) {
+            setErrors((prev: any) => ({
+              ...prev,
+              admin_name: "Name must contain at least one letter",
+            }));
+          }
+        }}
+
         error={errors.admin_name}
         editable={mode !== "view"}
       />
 
-      {/* Admin Phone */}
+      {/* ── Admin Phone ── */}
       <PhoneInput
         label="Admin Phone"
         required
@@ -45,7 +63,7 @@ export default function AdminBlock({ mode }: any) {
         editable={mode !== "view"}
       />
 
-      {/* Admin Email */}
+      {/* ── Admin Email ── */}
       <TextField
         label="Admin Email"
         required
@@ -61,31 +79,49 @@ export default function AdminBlock({ mode }: any) {
         editable={mode !== "view"}
       />
 
-      {/* Username */}
+      {/* ── Username ── */}
       <TextField
         label="Username"
         required
         value={form.admin_username}
-        onChange={(v: string) =>
-          updateField("admin_username", v)
-        }
+        onChange={(v: string) => {
+          const filtered = v.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          updateField("admin_username", filtered);
+        }}
+
+        onBlur={() => {
+          if (form.admin_username && !/[A-Za-z]/.test(form.admin_username)) {
+            setErrors((prev: any) => ({
+              ...prev,
+              admin_username: "Username must contain at least one letter",
+            }));
+          }
+        }}
+
         error={errors.admin_username}
         editable={mode !== "view"}
       />
 
-      {/* Password */}
+      {/* ── Password ── */}
+      {/*
+        create mode → editable, user sets the password
+        edit mode   → readonly, shows "••••••••" (password never sent in update payload)
+        view mode   → readonly, shows "••••••••"
+      */}
       <TextField
         label="Password"
-        required
-        value={form.admin_password}
-        onChange={(v: string) =>
-          updateField("admin_password", v)
-        }
-        error={errors.admin_password}
-        editable={mode !== "view"}
+        required={mode === "create"}
+        value={passwordDisplayValue}
+        onChange={(v: string) => {
+          // Only runs in create mode since editable=false in edit/view
+          updateField("admin_password", v);
+        }}
+        error={isPasswordEditable ? errors.admin_password : undefined}
+        editable={isPasswordEditable}
+        secureTextEntry={isPasswordEditable} // mask chars while typing in create
       />
 
-      {/* Date of Joining */}
+      {/* ── Date of Joining ── */}
       <DateField
         label="Date of Joining"
         required

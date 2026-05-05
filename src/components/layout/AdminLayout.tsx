@@ -3,6 +3,7 @@ import {
   Animated,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -12,6 +13,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import ProfileDropdown from "../common/ProfileDropdown";
 import AdminSidebar from "../layout/AdminSidebar";
+
+// ── Layout Context ────────────────────────────────────────────────────────────
+
+export interface AdminLayoutContextValue {
+  isMobile: boolean;
+  sidebarOpen: boolean;
+  toggleSidebar: () => void;
+}
+
+export const AdminLayoutContext = React.createContext<AdminLayoutContextValue>({
+  isMobile: false,
+  sidebarOpen: true,
+  toggleSidebar: () => {},
+});
+
+export function useAdminLayout(): AdminLayoutContextValue {
+  return React.useContext(AdminLayoutContext);
+}
 
 // ── Inline SVG Icons ──────────────────────────────────────────────────────────
 
@@ -125,7 +144,7 @@ function AdminHeader({ toggleSidebar }: { toggleSidebar: () => void }) {
         >
           <IconMenu color="#111827" />
         </Pressable>
-        <Text style={styles.headerTitle}>Super Admin</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>Super Admin</Text>
       </View>
 
       <View style={styles.dropdownWrapper}>
@@ -177,16 +196,28 @@ function WebLayout({
 
       <View style={styles.content}>
         <AdminHeader toggleSidebar={toggleSidebar} />
-        <View style={styles.pageContent}>
-          <AdminLayoutSectionBoundary section="PageContent">
-            {children}
-          </AdminLayoutSectionBoundary>
-        </View>
+        {isMobile ? (
+          <ScrollView
+            style={styles.pageScrollMobile}
+            contentContainerStyle={styles.pageScrollMobileContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <AdminLayoutSectionBoundary section="PageContent">
+              {children}
+            </AdminLayoutSectionBoundary>
+          </ScrollView>
+        ) : (
+          <View style={styles.pageContent}>
+            <AdminLayoutSectionBoundary section="PageContent">
+              {children}
+            </AdminLayoutSectionBoundary>
+          </View>
+        )}
       </View>
     </View>
   );
 }
-
 // ── NativeLayout ──────────────────────────────────────────────────────────────
 
 function NativeLayout({
@@ -239,7 +270,18 @@ function NativeLayout({
 
       <Animated.View style={[styles.content, { marginLeft }]}>
         <AdminHeader toggleSidebar={toggleSidebar} />
-        <View style={styles.pageContent}>{children}</View>
+        {isMobile ? (
+          <ScrollView
+            style={styles.pageScrollMobile}
+            contentContainerStyle={styles.pageScrollMobileContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={styles.pageContent}>{children}</View>
+        )}
       </Animated.View>
     </View>
   );
@@ -296,28 +338,38 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     sidebarWidth,
   });
 
+  const contextValue: AdminLayoutContextValue = {
+    isMobile,
+    sidebarOpen: open,
+    toggleSidebar,
+  };
+
   if (Platform.OS === "web") {
     return (
-      <WebLayout
+      <AdminLayoutContext.Provider value={contextValue}>
+        <WebLayout
+          open={open}
+          isMobile={isMobile}
+          sidebarWidth={sidebarWidth}
+          toggleSidebar={toggleSidebar}
+        >
+          {children}
+        </WebLayout>
+      </AdminLayoutContext.Provider>
+    );
+  }
+
+  return (
+    <AdminLayoutContext.Provider value={contextValue}>
+      <NativeLayout
         open={open}
         isMobile={isMobile}
         sidebarWidth={sidebarWidth}
         toggleSidebar={toggleSidebar}
       >
         {children}
-      </WebLayout>
-    );
-  }
-
-  return (
-    <NativeLayout
-      open={open}
-      isMobile={isMobile}
-      sidebarWidth={sidebarWidth}
-      toggleSidebar={toggleSidebar}
-    >
-      {children}
-    </NativeLayout>
+      </NativeLayout>
+    </AdminLayoutContext.Provider>
   );
 }
 
@@ -381,6 +433,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
+    flex: 1,
+    minWidth: 0,
   },
   menuBtn: {
     width: 40,
@@ -389,21 +443,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 10,
     backgroundColor: "#f3f4f6",
+    flexShrink: 0,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: "700",
     color: "#111827",
+    flexShrink: 1,
   },
   dropdownWrapper: {
     position: "relative",
     zIndex: 10000,
+    flexShrink: 0,
   },
   pageContent: {
     flex: 1,
-    minHeight: 0,
     padding: 16,
     overflow: "visible",
+  },
+  pageScrollMobile: {
+    flex: 1,
+  },
+  pageScrollMobileContent: {
+    padding: 16,
+    paddingBottom: 40,
+    flexGrow: 1,
   },
   sectionCrash: {
     margin: 16,

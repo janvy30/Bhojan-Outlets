@@ -18,58 +18,73 @@ export default function DateField({
 }: any) {
   const [show, setShow] = useState(false);
 
-  // ✅ default today
+  // ✅ SAFE DEFAULT INIT
   useEffect(() => {
-  if (!value && !disabled) {
-    onChange(new Date().toISOString());
-  }
-}, []);
+    if (!value && !disabled) {
+      onChange(new Date().toISOString());
+    }
+  }, []);
 
-  //   WEB FIX → use native input
+  // ================= WEB =================
   if (Platform.OS === "web") {
     return (
-      <View>
+      <View style={styles.container}>
+        
+        {/* LABEL */}
         <Text style={styles.label}>
-          {label} {required && "*"}
+          {label}
+          {required ? <Text> *</Text> : null}
         </Text>
 
+        {/* INPUT */}
         <input
-         type="date"
-         value={ 
-           value
-            ? new Date(value).toISOString().split("T")[0]
-            : ""
-        }
-        onChange={
-          disabled
-            ? undefined
-            : (e) =>
-                onChange(new Date(e.target.value).toISOString())
-        }
-        disabled={disabled}  
-        style={{
-          ...styles.webInput,
-          ...(disabled && { backgroundColor: "#f3f4f6" }),
-        }}
-      />
-        {error && <Text style={styles.error}>{error}</Text>}
+          type="date"
+          value={
+            value
+              ? new Date(value).toISOString().split("T")[0]
+              : ""
+          }
+          onChange={
+            disabled
+              ? undefined
+              : (e) =>
+                  onChange(
+                    new Date(e.target.value).toISOString()
+                  )
+          }
+          disabled={disabled}
+          style={{
+            ...styles.webInput,
+            ...(disabled ? { backgroundColor: "#f3f4f6" } : {}),
+          }}
+        />
+
+        {/* ERROR */}
+        {error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : null}
+
       </View>
     );
   }
 
-  //   MOBILE
+  // ================= MOBILE =================
   return (
-    <View>
+    <View style={styles.container}>
+      
+      {/* LABEL */}
       <Text style={styles.label}>
-        {label} {required && "*"}
+        {label}
+        {required ? <Text> *</Text> : null}
       </Text>
 
+      {/* INPUT */}
       <Pressable
         style={[
           styles.input,
-          disabled && { backgroundColor: "#f3f4f6", opacity: 0.6 },
+          disabled ? styles.disabled : null,
         ]}
-        onPress={disabled ? undefined : () => setShow(true)}   // 👈 FIX
+        onPress={disabled ? undefined : () => setShow(true)}
       >
         <Text>
           {value
@@ -78,7 +93,8 @@ export default function DateField({
         </Text>
       </Pressable>
 
-      {show && (
+      {/* PICKER */}
+      {show ? (
         <DateTimePicker
           value={value ? new Date(value) : new Date()}
           mode="date"
@@ -86,25 +102,34 @@ export default function DateField({
           onChange={(_, selectedDate) => {
             setShow(false);
 
-            if (disabled) return;   // 👈 IMPORTANT
+            if (disabled) return;
 
             if (selectedDate) {
               onChange(selectedDate.toISOString());
             }
           }}
         />
-      )}
+      ) : null}
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {/* ERROR */}
+      {error ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : null}
+
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    marginBottom: 6,
+  },
+
   label: {
     marginBottom: 4,
     fontWeight: "500",
   },
+
   input: {
     borderWidth: 1,
     borderColor: "#ccc",
@@ -112,12 +137,19 @@ const styles = StyleSheet.create({
     padding: 12,
     backgroundColor: "#fff",
   },
+
+  disabled: {
+    backgroundColor: "#f3f4f6",
+    opacity: 0.6,
+  },
+
   webInput: {
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "#ccc",
   },
+
   error: {
     color: "red",
     marginTop: 4,

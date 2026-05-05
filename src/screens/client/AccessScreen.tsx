@@ -15,6 +15,8 @@ import AccessCards from "../../components/client/access/AccessCards"
 import AccessTable from "../../components/client/access/AccessTable"
 import BASE_URL from "../../config/api"
 import { authFetch } from "../../utils/authFetch"
+import { getSelectedOutlet } from "../../utils/outletStore";
+import { useBreakpoint } from "../../hooks/Usebreakpoint"
 
 /* ================================
    ROLE NORMALIZER
@@ -33,14 +35,38 @@ const normalizeRole = (roleName: string) => {
 }
 
 export default function AccessScreen() {
+
+  const {
+    isSmallPhone, isMobile, isPhone, isTablet, isLargeTablet, isDesktop,
+    spacing,
+  } = useBreakpoint()
+
   const { width } = useWindowDimensions()
-  const isMobile = width < 768
 
   const [accessState, setAccessState] = useState<any>({})
+  const [outletKey, setOutletKey] = useState("");
   const [roles, setRoles] = useState<any[]>([])
   const [actionsList, setActionsList] = useState<any[]>([])
   const [roleGroups, setRoleGroups] = useState<any>({})
   const [groupNames, setGroupNames] = useState<string[]>([])
+
+  /* 🔥 ADD THIS EXACTLY HERE */
+useEffect(() => {
+  const interval = setInterval(() => {
+    const outlet = getSelectedOutlet();
+    const newKey = outlet?.client_id || "";
+
+    setOutletKey((prev) => {
+      if (prev !== newKey) {
+        console.log("🔥 Outlet changed → AccessScreen:", newKey);
+        return newKey;
+      }
+      return prev;
+    });
+  }, 300);
+
+  return () => clearInterval(interval);
+}, []);
 
   /* ================================
      BUILD ROLE GROUPS
@@ -78,14 +104,15 @@ export default function AccessScreen() {
      LOAD PERMISSIONS AFTER ROLES + ACTIONS READY
   ================================= */
   useEffect(() => {
-    if (
-      roles.length > 0 &&
-      groupNames.length > 0 &&
-      actionsList.length > 0
-    ) {
-      loadExistingPermissions()
-    }
-  }, [roles, groupNames, actionsList])
+  if (
+    roles.length > 0 &&
+    groupNames.length > 0 &&
+    actionsList.length > 0 &&
+    outletKey
+  ) {
+    loadExistingPermissions();
+  }
+}, [roles, groupNames, actionsList, outletKey]);
 
   /* ================================
      FETCH ROLES
@@ -115,7 +142,7 @@ export default function AccessScreen() {
     }
 
     fetchRoles()
-  }, [])
+  }, [outletKey])
 
   /* ================================
    FETCH PLAN-BASED ACTIONS
@@ -135,7 +162,7 @@ export default function AccessScreen() {
       }
     }
     fetchActions()
-  }, [])
+  }, [outletKey])
 
 
   /* ================================
@@ -148,21 +175,28 @@ export default function AccessScreen() {
      FIX: `initial[action.action_name][group] = initial[...][group] || p.allowed`
   ================================= */
   const loadExistingPermissions = async () => {
-    try {
-      const initial: any = {}
+  try {
+    const initial: any = {}
 
-      // INIT ALL ACTIONS x GROUPS as false
-      actionsList.forEach((action: any) => {
-        initial[action.action_name] = {}
+    // INIT ALL ACTIONS x GROUPS
+    actionsList.forEach((action: any) => {
+      initial[action.action_name] = {}
 
-        groupNames.forEach((group: string) => {
-          initial[action.action_name][group] = {
-            allowed: false,
-            is_enabled: false,
-            is_default: false
-          };
-        })
+      groupNames.forEach((group: string) => {
+
+        const isGuest = group?.toUpperCase().includes("GUEST")
+
+        initial[action.action_name][group] = {
+          allowed: false,
+
+          // ✅ allow interaction for Guest
+          is_enabled: true,
+
+          // ✅ CRITICAL: prevent blocking for Guest only
+          is_default: isGuest ? true : false
+        }
       })
+    })
 
       // FETCH PERMISSIONS FOR EACH ROLE
       for (const role of roles) {
@@ -326,30 +360,40 @@ Object.keys(groupMap).forEach(actionName => {
   }
 };
 
+
+  // Responsive values
+  const padH       = isSmallPhone ? 14 : isMobile ? 16 : 24
+  const padT       = isSmallPhone ? 10 : 12
+  const titleSize  = isSmallPhone ? 20 : isMobile ? 22 : 26
+  const subSize    = isSmallPhone ? 12 : 14
+  const savePad    = isSmallPhone ? 12 : 14
+  const saveFontSz = isSmallPhone ? 13 : 15
+
   /* ================================
      RENDER
   ================================= */
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, isMobile && styles.mobileContent]}
-      showsVerticalScrollIndicator={false}
-    >
+    // ROOT: fills all available space, no scrolling at this level
+    <View style={styles.root}>
 
-      <View style={styles.header}>
-        <Text style={styles.title}>Access Control</Text>
-        <Text style={styles.subtitle}>
-          Manage permissions locally
-        </Text>
+      {/* ── FIXED TOP SECTION (header + stat cards) ── */}
+      <View style={[styles.topSection, { paddingHorizontal: padH, paddingTop: padT }]}>
+        <View style={[styles.header, { marginBottom: isSmallPhone ? 10 : 12 }]}>
+          <Text style={[styles.title, { fontSize: titleSize }]}>
+            Access Control
+          </Text>
+          <Text style={[styles.subtitle, { fontSize: subSize }]}>
+            Manage permissions locally
+          </Text>
+        </View>
+
+        {/* Stat cards — always visible, never scrolls away */}
+        <AccessCards accessState={accessState} total={actionsList.length} />
       </View>
 
-      <AccessCards
-        accessState={accessState}
-        total={actionsList.length}
-      />
-
-      <View style={styles.tableContainer}>
-        <View style={[styles.tableBox, isMobile && styles.tableBoxMobile]}>
+      {/* ── SCROLLABLE TABLE — takes remaining space between top and footer ── */}
+      <View style={styles.tableArea}>
+        <View style={styles.tableBox}>
           <AccessTable
             accessState={accessState}
             setAccessState={setAccessState}
@@ -359,14 +403,19 @@ Object.keys(groupMap).forEach(actionName => {
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.saveButton}
-        onPress={handleSavePermissions}
-      >
-        <Text style={styles.saveText}>Save Permissions</Text>
-      </TouchableOpacity>
+      {/* ── FIXED FOOTER ── */}
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.saveButton, { paddingVertical: savePad }]}
+          onPress={handleSavePermissions}
+        >
+          <Text style={[styles.saveText, { fontSize: saveFontSz }]}>
+            Save Permissions
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-    </ScrollView>
+    </View>
   )
 }
 
@@ -374,62 +423,88 @@ Object.keys(groupMap).forEach(actionName => {
    STYLES
 ================================ */
 const styles = StyleSheet.create({
-
-  container: {
+  /**
+   * Root fills the entire screen given by the navigator.
+   * flex:1 + no overflow means it never grows beyond the viewport.
+   */
+  root: {
     flex: 1,
-    backgroundColor: "#f6f7fb"
+    backgroundColor: "#f5f7fb",
   },
 
-  content: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 20,
-  },
-  mobileContent: {
-    paddingHorizontal: 16,
+  /**
+   * Top section is sized by its content (no flex).
+   * It stays pinned at the top on every device.
+   */
+  topSection: {
+    paddingBottom: 8,
+    backgroundColor: "#f5f7fb",
+    // subtle shadow so it feels elevated above the scrolling table
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    zIndex: 10,
   },
 
-  header: {
-    marginBottom: 14
-  },
+  header: {},
 
   title: {
-    fontSize: 26,
     fontWeight: "700",
-    color: "#111"
+    color: "#111",
   },
 
   subtitle: {
     color: "#666",
-    fontSize: 14,
-    marginTop: 4
+    marginTop: 4,
   },
 
-  tableContainer: {
-  flex: 1,
-  marginTop: 10
-},
+  /**
+   * Table area: flex:1 so it fills ALL remaining space between
+   * topSection and footer — on every device size.
+   */
+  tableArea: {
+    flex: 1,
+    overflow: "hidden",
+    marginHorizontal: 0,
+  },
 
-tableBox: {
-  height: 420,
-  borderRadius: 12,
-  overflow: "hidden",
-  backgroundColor: "#fff"
-},
-tableBoxMobile: {
-  height: 520,
-},
+  tableBox: {
+    flex: 1,
+    backgroundColor: "#fff",
+    overflow: "hidden",
+  },
+
+  /**
+   * Footer is always at the bottom.
+   * We avoid position:fixed/absolute so it participates in
+   * the flex column and never overlaps content on any device.
+   */
+  footer: {
+    backgroundColor: "#fff",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+    // elevation for Android
+    elevation: 20,
+    // shadow for iOS / web
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -2 },
+    zIndex: 9999,
+  },
+
   saveButton: {
     backgroundColor: "#111",
-    padding: 14,
     borderRadius: 10,
-    marginTop: 12
+    alignItems: "center",
+    paddingHorizontal: 16,
   },
 
   saveText: {
     color: "#fff",
-    textAlign: "center",
-    fontWeight: "700"
-  }
-
+    fontWeight: "700",
+  },
 })

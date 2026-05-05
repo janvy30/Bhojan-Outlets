@@ -6,13 +6,14 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  ActivityIndicator
+  ActivityIndicator,
 } from "react-native"
 import { useRewards } from "../../../context/RewardsContext"
+import { useBreakpoint } from "../../../hooks/usebreakpoint"
 
 export default function RewardsConfigCard() {
-
   const { config, saveConfig, loading } = useRewards()
+  const { isSmallPhone, isMobile, isPhone, cardPadding } = useBreakpoint()
 
   const [amount, setAmount] = useState("")
   const [points, setPoints] = useState("")
@@ -48,109 +49,129 @@ export default function RewardsConfigCard() {
   /* SAVE HANDLER */
   const handleSave = async () => {
     try {
-
       const errorMsg = validate()
-      if (errorMsg) {
-        alert(errorMsg)
-        return
-      }
+      if (errorMsg) { alert(errorMsg); return }
 
-      const payload = {
-        amount: Number(amount) || 0,
-        points: Number(points) || 0,
+      await saveConfig({
+        amount:     Number(amount) || 0,
+        points:     Number(points) || 0,
         minBilling: Number(minBilling) || 0,
-        active
-      }
-
-      console.log("🚀 PAYLOAD:", payload)
-
-      await saveConfig(payload)
-
+        active,
+      })
       alert("Saved successfully")
-
     } catch (err: any) {
-      console.error("❌ SAVE ERROR:", err)
       alert(err.message || "Save failed")
     }
   }
 
+  // Responsive values
+  const titleSize    = isSmallPhone ? 13 : isMobile ? 14 : 16
+  const subtitleSize = isSmallPhone ? 11 : isMobile ? 12 : 13
+  const labelSize    = isSmallPhone ? 12 : 13
+  const inputPad     = isSmallPhone ? 8  : 10
+  const inputMT      = isSmallPhone ? 4  : 6
+  const fieldMB      = isSmallPhone ? 12 : 15
+  const rulePad      = isSmallPhone ? 12 : 15
+  const ruleMyV      = isSmallPhone ? 10 : 15
+  const savePad      = isSmallPhone ? 12 : 14
+  const gap          = isSmallPhone ? 12 : isMobile ? 14 : 20
+
+  // On phones: stack the amount+points fields vertically
+  const useColumnLayout = isPhone
+
   return (
+    <View style={[styles.card, { padding: cardPadding }]}>
 
-    <View style={styles.card}>
-
-      {/* HEADER */}
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Rewards Conversion Configuration</Text>
-          <Text style={styles.subtitle}>
+      {/* HEADER — stack on small phones */}
+      <View style={[
+        styles.headerRow,
+        (isSmallPhone || isMobile) && styles.headerRowPhone,
+        { marginBottom: isSmallPhone ? 14 : 20 },
+      ]}>
+        <View style={styles.headerText}>
+          <Text style={[styles.title, { fontSize: titleSize }]}>
+            Rewards Conversion Configuration
+          </Text>
+          <Text style={[styles.subtitle, { fontSize: subtitleSize }]}>
             Set the conversion rate from billing amount to reward points
           </Text>
         </View>
 
-        <View style={styles.toggleBox}>
-          <Text style={styles.toggleText}>
+        <View style={[styles.toggleBox, (isSmallPhone || isMobile) && styles.toggleBoxPhone]}>
+          <Text style={[styles.toggleText, { fontSize: labelSize }]}>
             {active ? "Active" : "Inactive"}
           </Text>
-
           <Switch
             value={active}
             onValueChange={setActive}
+            trackColor={{ false: "#E5E7EB", true: "#BFDBFE" }}
+            thumbColor={active ? "#2563EB" : "#9CA3AF"}
           />
         </View>
       </View>
 
       {/* AMOUNT + POINTS */}
-      <View style={styles.row}>
-
+      <View style={[
+        styles.row,
+        { gap, marginBottom: fieldMB },
+        useColumnLayout && styles.columnLayout,
+      ]}>
         <View style={styles.field}>
-          <Text>Amount (₹)</Text>
+          <Text style={[styles.fieldLabel, { fontSize: labelSize }]}>Amount (₹)</Text>
           <TextInput
             value={amount}
             onChangeText={setAmount}
-            style={styles.input}
+            style={[styles.input, { padding: inputPad, marginTop: inputMT, fontSize: labelSize }]}
             keyboardType="numeric"
+            placeholder="0"
+            placeholderTextColor="#9CA3AF"
           />
         </View>
 
         <View style={styles.field}>
-          <Text>Reward Points</Text>
+          <Text style={[styles.fieldLabel, { fontSize: labelSize }]}>Reward Points</Text>
           <TextInput
             value={points}
             onChangeText={setPoints}
-            style={styles.input}
+            style={[styles.input, { padding: inputPad, marginTop: inputMT, fontSize: labelSize }]}
             keyboardType="numeric"
+            placeholder="0"
+            placeholderTextColor="#9CA3AF"
           />
         </View>
-
       </View>
 
       {/* MIN BILLING */}
-      <View style={styles.field}>
-        <Text>Minimum Billing for Rewards</Text>
+      <View style={[styles.field, { marginBottom: fieldMB }]}>
+        <Text style={[styles.fieldLabel, { fontSize: labelSize }]}>
+          Minimum Billing for Rewards
+        </Text>
         <TextInput
           value={minBilling}
           onChangeText={setMinBilling}
-          style={styles.input}
+          style={[styles.input, { padding: inputPad, marginTop: inputMT, fontSize: labelSize }]}
           keyboardType="numeric"
+          placeholder="0"
+          placeholderTextColor="#9CA3AF"
         />
       </View>
 
       {/* RULE */}
-      <View style={styles.ruleBox}>
-        <Text style={styles.ruleTitle}>Conversion Rule:</Text>
-        <Text>{conversionRule}</Text>
+      <View style={[styles.ruleBox, { padding: rulePad, marginVertical: ruleMyV }]}>
+        <Text style={[styles.ruleTitle, { fontSize: labelSize }]}>Conversion Rule:</Text>
+        <Text style={{ fontSize: labelSize, color: "#374151" }}>{conversionRule}</Text>
       </View>
 
-      {/* SAVE BUTTON */}
+      {/* SAVE */}
       <TouchableOpacity
-        style={[styles.saveBtn, loading && { opacity: 0.6 }]}
+        style={[styles.saveBtn, { padding: savePad }, loading && { opacity: 0.6 }]}
         onPress={handleSave}
         disabled={loading}
       >
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.saveText}>Save Configuration</Text>
+          <Text style={[styles.saveText, { fontSize: labelSize }]}>Save Configuration</Text>
         )}
       </TouchableOpacity>
 
@@ -159,81 +180,88 @@ export default function RewardsConfigCard() {
 }
 
 const styles = StyleSheet.create({
-
   card: {
     backgroundColor: "white",
-    padding: 20,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E5E7EB"
+    borderColor: "#E5E7EB",
   },
 
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20
+    alignItems: "flex-start",
+  },
+  headerRowPhone: {
+    flexDirection: "column",
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
+    marginRight: 12,
+  },
+
+  title: {
+    fontWeight: "700",
+    color: "#111827",
+  },
+  subtitle: {
+    color: "#6b7280",
+    marginTop: 4,
   },
 
   toggleBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10
+    gap: 10,
+    flexShrink: 0,
   },
-
+  toggleBoxPhone: {
+    alignSelf: "flex-start",
+  },
   toggleText: {
-    fontWeight: "600"
-  },
-
-  title: {
-    fontWeight: "700",
-    fontSize: 16
-  },
-
-  subtitle: {
-    color: "#6b7280"
+    fontWeight: "600",
+    color: "#374151",
   },
 
   row: {
     flexDirection: "row",
-    gap: 20
   },
-
+  columnLayout: {
+    flexDirection: "column",
+  },
   field: {
     flex: 1,
-    marginBottom: 15
   },
-
+  fieldLabel: {
+    color: "#374151",
+    fontWeight: "500",
+  },
   input: {
     borderWidth: 1,
     borderColor: "#E5E7EB",
-    padding: 10,
     borderRadius: 6,
-    marginTop: 6
+    backgroundColor: "#F9FAFB",
+    color: "#111827",
   },
 
   ruleBox: {
     backgroundColor: "#F9FAFB",
-    padding: 15,
     borderRadius: 6,
-    marginVertical: 15
   },
-
   ruleTitle: {
     fontWeight: "600",
-    marginBottom: 4
+    marginBottom: 4,
+    color: "#374151",
   },
 
   saveBtn: {
     backgroundColor: "#0852f2",
-    padding: 14,
     borderRadius: 8,
-    alignItems: "center"
+    alignItems: "center",
   },
-
   saveText: {
     color: "white",
-    fontWeight: "600"
-  }
-
+    fontWeight: "600",
+  },
 })
