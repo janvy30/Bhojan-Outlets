@@ -8,12 +8,14 @@ import OrderScreen from './screens/OrderScreen';
 import KitchenScreen from './screens/KitchenScreen';
 import OngoingOrdersScreen from './screens/OngoingOrdersScreen';
 import CompletedOrdersScreen from './screens/CompletedOrdersScreen';
+import WaitlistScreen from './screens/WaitlistScreen';
 
 import ToastContainer from './components/ToastContainer';
 import { OngoingOrder } from './services/orderService';
+import type { AssignResult } from './services/waitlistService';
 
 // TYPES
-type ScreenType = 'home' | 'tables' | 'order' | 'kitchen' | 'ongoing' | 'completed';
+type ScreenType = 'home' | 'tables' | 'order' | 'kitchen' | 'ongoing' | 'completed' | 'waitlist';
 type OrderType = 'dine-in' | 'takeaway' | 'delivery' | null;
 
 const OrderModule: React.FC = () => {
@@ -28,6 +30,7 @@ const OrderModule: React.FC = () => {
   >(undefined);
   const [selectedOrder, setSelectedOrder] =
     useState<OngoingOrder | null>(null);
+  const [waitlistOrder, setWaitlistOrder] = useState<AssignResult | null>(null);
 
   const handleSelectOrderType = (
     type: 'dine-in' | 'takeaway' | 'delivery'
@@ -77,6 +80,7 @@ const OrderModule: React.FC = () => {
               setCompletedFilter(filter);
               setScreen('completed');
             }}
+            onViewWaitlist={() => setScreen('waitlist')}
           />
         )}
 
@@ -92,6 +96,7 @@ const OrderModule: React.FC = () => {
             onSubmit={() => {}}
             onBack={() => {
               setSelectedOrder(null);
+              setWaitlistOrder(null);
               if (selectedOrder) {
                 setScreen('ongoing');
               } else {
@@ -99,7 +104,11 @@ const OrderModule: React.FC = () => {
               }
             }}
             onGoToTables={() => setScreen('tables')}
-            onCancelOrder={() => { setSelectedOrder(null); setScreen('home'); }}
+            onCancelOrder={() => {
+              setSelectedOrder(null);
+              setWaitlistOrder(null);
+              setScreen('home');
+            }}
             tableNumber={selectedOrder?.table_id || table?.id || null}
             tableName={resolvedTableName}
             orderType={
@@ -112,13 +121,20 @@ const OrderModule: React.FC = () => {
               selectedOrder
                 ? {
                     order_id: selectedOrder.order_id,
-                    daily_order_number:
-                      selectedOrder.daily_order_number,
+                    daily_order_number: selectedOrder.daily_order_number,
                     order_sub_type: selectedOrder.order_sub_type,
                     payment_status: selectedOrder.payment_status,
                     items: selectedOrder.items,
                     customer_name: selectedOrder.customer_name,
                     customer_mobile: selectedOrder.customer_mobile,
+                  }
+                : waitlistOrder
+                ? {
+                    order_id: waitlistOrder.order_id,
+                    daily_order_number: waitlistOrder.daily_order_number,
+                    items: [],
+                    customer_name: waitlistOrder.customer_name,
+                    customer_mobile: waitlistOrder.customer_mobile,
                   }
                 : null
             }
@@ -154,6 +170,19 @@ const OrderModule: React.FC = () => {
 
         {screen === 'kitchen' && (
           <KitchenScreen onBack={() => setScreen('home')} />
+        )}
+
+        {screen === 'waitlist' && (
+          <WaitlistScreen
+            onBack={() => setScreen('home')}
+            onTableAssigned={(assignedTable, order) => {
+              setTable(assignedTable);
+              setOrderType('dine-in');
+              setSelectedOrder(null);
+              setWaitlistOrder(order);
+              setScreen('order');
+            }}
+          />
         )}
 
         <ToastContainer />

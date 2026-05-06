@@ -57,6 +57,7 @@ interface OrderScreenProps {
   tableName?: string;
   tableSection?: string | null;
   orderType?: 'dine-in' | 'takeaway' | 'delivery';
+  prefilledCustomer?: { name: string; phone: string; customer_id?: number | string | null } | null;
   existingOrder?: {
     order_id: number;
     daily_order_number?: number;
@@ -111,7 +112,7 @@ const toCartMenuItem = (itemId: string, name: string, price: number, menuItems: 
   };
 };
 
-export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables, onCancelOrder, tableNumber, tableName = 'Table 5', tableSection, orderType, existingOrder }: Readonly<OrderScreenProps>) {
+export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables, onCancelOrder, tableNumber, tableName = 'Table 5', tableSection, orderType, prefilledCustomer, existingOrder }: Readonly<OrderScreenProps>) {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const isWide = screenWidth >= 768;
   const { user } = useAuth();
@@ -332,6 +333,13 @@ export default function OrderScreen({ onSubmit, onBack = () => {}, onGoToTables,
   useEffect(() => {
     if (existingOrder) applyLoadedOrder(existingOrder);
   }, [existingOrder, menuItems]);
+
+  // Pre-fill customer details when arriving from Waitlist (new order, no existingOrder)
+  useEffect(() => {
+    if (!prefilledCustomer || existingOrder) return;
+    setCustomer({ name: prefilledCustomer.name || '', phone: prefilledCustomer.phone || '' });
+    if (prefilledCustomer.customer_id != null) setCustomerId(prefilledCustomer.customer_id);
+  }, []);
   
   useEffect(() => {
       const loadExistingOrder = async () => {
