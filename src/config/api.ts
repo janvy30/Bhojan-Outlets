@@ -3,15 +3,14 @@ import { RUNTIME_ENV } from "./runtime-env.web";
 
 const trimTrailingSlash = (value: string) => value.replace(/\/+$/, "");
 
-const processEnv =
-  typeof process !== "undefined" && process.env ? process.env : {};
+const env = (typeof process !== 'undefined' && process.env) ? process.env : {} as Record<string, string | undefined>;
 
 const envBaseUrl =
-  processEnv.API_BASE_URL ||
-  processEnv.EXPO_PUBLIC_API_URL ||
-  processEnv.API_URL ||
-  processEnv.REACT_APP_API_URL;
-  RUNTIME_ENV.API_BASE_URL;
+  RUNTIME_ENV.API_URL ||
+  env.API_BASE_URL ||
+  env.EXPO_PUBLIC_API_URL ||
+  env.API_URL ||
+  env.REACT_APP_API_URL;
 
 const getDefaultUrl = () => {
   if (Platform.OS === 'web') return 'http://localhost:5000/api';

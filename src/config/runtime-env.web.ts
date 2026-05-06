@@ -1,6 +1,6 @@
 export const RUNTIME_ENV = {
-  API_BASE_URL: process.env.REACT_APP_API_BASE_URL,
-  API_URL: process.env.REACT_APP_API_BASE_URL,
+  API_BASE_URL: process.env.API_BASE_URL || process.env.REACT_APP_API_BASE_URL,
+  API_URL: process.env.API_BASE_URL || process.env.REACT_APP_API_BASE_URL,
 
   SEED_ADMIN_EMAIL: process.env.REACT_APP_SEED_ADMIN_EMAIL,
   SEED_ADMIN_USERNAME: process.env.REACT_APP_SEED_ADMIN_USERNAME,
