@@ -302,7 +302,7 @@ function OnboardingScreen({ navigation, route }: any) {
       try {
         const data = await getClientById(clientId as string);
 
-        console.log("🔥 GET CLIENT DATA:", data);
+        console.log("      GET CLIENT DATA:", data);
 
         if (data?.kyc_document_path) {
           data.kyc_documents = normalizeClientValue("kyc_document_path", data.kyc_document_path);
@@ -383,8 +383,8 @@ function OnboardingScreen({ navigation, route }: any) {
       const isValid = validate(mode);
       if (!isValid) return;
 
-      console.log("🔥 seating_type BEFORE SUBMIT:", form.seating_type);
-      console.log("🔥 BILLING CYCLE AT SUBMIT:", form.billing_cycle);
+      console.log("      seating_type BEFORE SUBMIT:", form.seating_type);
+      console.log("      BILLING CYCLE AT SUBMIT:", form.billing_cycle);
 
       const payload = {
         restaurant_brand_name: form.restaurant_brand_name,

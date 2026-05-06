@@ -11,7 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useUsers } from "../../context/UsersContext";
 import api from "../../services/api";
 import { useOutlet } from "../../context/OutletContext";
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 
 const ITEMS_PER_PAGE = 6;
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import QRGrid from "../../components/client/qr/QRGrid"
 import QRHeader from "../../components/client/qr/QRHeader"
 import QRStats from "../../components/client/qr/QRStats"
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 import { useOutlet } from "../../context/OutletContext"  
 import api from "../../services/api"                      
 

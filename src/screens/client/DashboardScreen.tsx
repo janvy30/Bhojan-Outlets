@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native"
 import DashboardActivity from "../../components/client/dashboard/DashboardActivity"
 import DashboardSales from "../../components/client/dashboard/DashboardSales"
 import DashboardStats from "../../components/client/dashboard/DashboardStats"
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 
 export default function DashboardScreen() {
   const { isSmallPhone, isMobile, isPhone, isTablet, spacing } = useBreakpoint()

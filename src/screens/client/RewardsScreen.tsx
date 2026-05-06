@@ -4,7 +4,7 @@ import { StyleSheet, ScrollView, Text, View, ActivityIndicator } from "react-nat
 import RewardsConfigCard from "../../components/client/rewards/RewardsConfigCard"
 import RewardsStats from "../../components/client/rewards/RewardsStats"
 import { useRewards } from "../../context/RewardsContext"
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 
 
 export default function RewardsScreen() {

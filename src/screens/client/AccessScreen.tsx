@@ -16,7 +16,7 @@ import AccessTable from "../../components/client/access/AccessTable"
 import BASE_URL from "../../config/api"
 import { authFetch } from "../../utils/authFetch"
 import { getSelectedOutlet } from "../../utils/outletStore";
-import { useBreakpoint } from "../../hooks/Usebreakpoint"
+import { useBreakpoint } from "../../hooks/usebreakpoint"
 
 /* ================================
    ROLE NORMALIZER

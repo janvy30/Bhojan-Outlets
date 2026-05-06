@@ -1,11 +1,12 @@
-import BASE_URL from "../config/api";
+import BASE_URL from "../config/api"
+
 import {
   getAccessToken,
   getRefreshToken,
   saveTokens,
   clearTokens
 } from "./storage";
-import { getSelectedOutlet } from "./outletStore"; // 🔥 ADD THIS
+import { getSelectedOutlet } from "./outletStore";
 
 let isRefreshing = false;
 let refreshPromise: Promise<string | null> | null = null;
@@ -15,7 +16,7 @@ export const authFetch = async (url: string, options: any = {}) => {
   let accessToken = await getAccessToken();
 
   const makeRequest = async (token: string | null) => {
-    const selectedOutlet = getSelectedOutlet(); // 🔥 GET CURRENT OUTLET
+    const selectedOutlet = getSelectedOutlet();
 
     return fetch(url, {
       ...options,

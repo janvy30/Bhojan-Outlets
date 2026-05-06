@@ -214,7 +214,7 @@ function BillingCard({
             placeholder="0" placeholderTextColor="#94a3b8" value={discount}
             keyboardType="numeric" style={[tabletBillingStyles.input, { outlineStyle: "none" } as any]}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            onChangeText={onChangeDiscount}
+            onChangeText={onChangeDiscount} 
           />
           <Text style={[tabletBillingStyles.percentSymbol, { color }]}>%</Text>
         </View>
@@ -257,9 +257,9 @@ function BillingCard({
       <View style={[billingStyles.inputWrapper, focused && { borderColor: color, borderWidth: 1.5 }]}>
         <TextInput
           placeholder="0" placeholderTextColor="#94a3b8" value={discount}
-          keyboardType="numeric" style={[billingStyles.input, { outlineStyle: "none" } as any]}
+          keyboardType="numeric" maxLength={2}  style={[billingStyles.input, { outlineStyle: "none" } as any]}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-          onChangeText={onChangeDiscount}
+          onChangeText={onChangeDiscount} 
         />
         <Text style={[billingStyles.percentSymbol, { color }]}>%</Text>
       </View>
