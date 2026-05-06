@@ -4,7 +4,7 @@ export const getDashboardStats = async () => {
   console.log("[API_CALL] dashboardService.getDashboardStats:start");
 
   try {
-    const response = await api.get("/dashboard/stats");
+    const response = await api.get("/api/dashboard/stats");
     const payload = {
       totalClients: response.data.totalClients || 0,
       activeClients: response.data.activeClients || 0,
@@ -39,7 +39,7 @@ export const getClients = async (params?: {
   console.log("[API_CALL] dashboardService.getClients:start", query);
 
   try {
-    const response = await api.get("/dashboard/clients", { params: query });
+    const response = await api.get("/api/dashboard/clients", { params: query });
 
     const payload = {
       clients: response.data?.data || [],
@@ -73,7 +73,7 @@ export const getClientById = async (clientId: string) => {
   console.log("[API_CALL] dashboardService.getClientById:start", { clientId });
 
   try {
-    const response = await api.get(`/clients/${clientId}`);
+    const response = await api.get(`/api/clients/${clientId}`);
     const data = response?.data?.data;
 
     if (!data) {
@@ -101,7 +101,7 @@ export const deleteClient = async (clientId: string) => {
   console.log("[API_CALL] dashboardService.deleteClient:start", { clientId });
 
   try {
-    const response = await api.delete(`/clients/${clientId}`);
+    const response = await api.delete(`/api/clients/${clientId}`);
     console.log("[API_CALL] dashboardService.deleteClient:success", { clientId });
     return response.data;
   } catch (error: any) {
@@ -125,7 +125,7 @@ export const updateClient = async (
   console.log("[API_CALL] dashboardService.updateClient:start", { clientId });
 
   try {
-    const response = await api.put(`/clients/${clientId}`, payload);
+    const response = await api.put(`/api/clients/${clientId}`, payload);
     console.log("[API_CALL] dashboardService.updateClient:success", { clientId });
     return response.data;
   } catch (error: any) {
@@ -139,7 +139,7 @@ export const updateClient = async (
 };
 
 export const getRecentActivity = async (outletId: string) => {
-  const res = await api.get("/dashboard/activity", {
+  const res = await api.get("/api/dashboard/activity", {
     headers: {
       "x-selected-outlet-id": outletId
     }
