@@ -13,7 +13,7 @@
 
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
-import { UtensilsCrossed, ShoppingBag, Plus, CircuitBoard, HandPlatter } from "lucide-react-native";
+import { UtensilsCrossed, ShoppingBag, Plus, CircuitBoard, HandPlatter, Clock } from "lucide-react-native";
 import { COLORS } from '../../../theme/colors';
 import { fetchOngoingOrders, fetchCompletedOrders } from '../services/orderService';
 
@@ -27,9 +27,10 @@ interface HomeScreenProps {
   onKitchen: () => void;
   onViewOngoing: (filter?: 'dine-in' | 'takeaway' | 'delivery') => void;
   onViewCompleted: (filter?: 'dine-in' | 'takeaway' | 'delivery') => void;
+  onViewWaitlist: () => void;
 }
 
-const HomeScreen: React.FC<HomeScreenProps> = ({ onSelectOrderType, onQuickOrder, onKitchen, onViewOngoing, onViewCompleted }) => {
+const HomeScreen: React.FC<HomeScreenProps> = ({ onSelectOrderType, onQuickOrder, onKitchen, onViewOngoing, onViewCompleted, onViewWaitlist }) => {
   const { width } = useWindowDimensions();
   const isNarrow = width < 380;
 
@@ -171,12 +172,15 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onSelectOrderType, onQuickOrder
         <Text style={styles.fabLabel}>Create Order</Text>
       </View>
 
-      <TouchableOpacity
-        style={styles.kitchenButton}
-        onPress={onKitchen}
-      >
-        <Text style={styles.kitchenText}>Go to Kitchen</Text>
-      </TouchableOpacity>
+      <View style={styles.bottomRow}>
+        <TouchableOpacity style={styles.kitchenButton} onPress={onKitchen}>
+          <Text style={styles.kitchenText}>Go to Kitchen</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.waitlistButton} onPress={onViewWaitlist}>
+          <Clock size={15} color={COLORS.textOnPrimary} />
+          <Text style={styles.waitlistText}>Waitlist</Text>
+        </TouchableOpacity>
+      </View>
 
     </View>
   );
@@ -185,15 +189,31 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onSelectOrderType, onQuickOrder
 export default HomeScreen;
 
 const styles = StyleSheet.create({
-  kitchenButton: {
+  bottomRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginTop: 20,
+  },
+  kitchenButton: {
     paddingVertical: 12,
     paddingHorizontal: 20,
     backgroundColor: COLORS.secondary,
     borderRadius: 10,
   },
-
   kitchenText: {
+    color: COLORS.textOnPrimary,
+    fontWeight: '600',
+  },
+  waitlistButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    backgroundColor: '#B8860B',
+    borderRadius: 10,
+  },
+  waitlistText: {
     color: COLORS.textOnPrimary,
     fontWeight: '600',
   },

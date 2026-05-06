@@ -17,6 +17,7 @@ import { COLORS } from '../../../theme/colors';
 import BASE_URL from '../../../config/api';
 import ReservationScreen from './ReservationScreen';
 import { fetchOngoingOrders } from '../services/orderService';
+import { useAuth } from '../../../context/AuthContext';
 
 interface Table {
   id: number;
@@ -52,6 +53,10 @@ interface TableSelectionScreenProps {
 }
 
 export default function TableSelectionScreen({ onBack = () => {}, onSelectTable, initialSection }: Readonly<TableSelectionScreenProps>) {
+  const { user } = useAuth();
+  const roleName = String(user?.role_name ?? user?.role?.role_name ?? user?.role ?? '').toUpperCase();
+  const canReserve = roleName.includes('ADMIN') || roleName.startsWith('MANAGER');
+
   const [tables, setTables] = useState<Table[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -231,10 +236,12 @@ export default function TableSelectionScreen({ onBack = () => {}, onSelectTable,
           <ChevronLeft size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.header}>Select Table</Text>
-        <TouchableOpacity style={styles.reserveBtn} onPress={() => setShowReservation(true)}>
-          <CalendarPlus size={16} color={COLORS.textOnPrimary} />
-          <Text style={styles.reserveBtnText}>Reserve Table</Text>
-        </TouchableOpacity>
+        {canReserve && (
+          <TouchableOpacity style={styles.reserveBtn} onPress={() => setShowReservation(true)}>
+            <CalendarPlus size={16} color={COLORS.textOnPrimary} />
+            <Text style={styles.reserveBtnText}>Reserve Table</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Toolbar: status chips | section | search */}
