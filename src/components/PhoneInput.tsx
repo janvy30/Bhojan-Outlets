@@ -124,16 +124,18 @@ export default function PhoneInput({
           <Text>{selected.dial}</Text>
         </Pressable>
 
-        <TextInput
-          value={number || ""}
-          onChangeText={editable ? handleNumberChange : undefined}
-          editable={editable}
-          keyboardType="numeric"
-          style={styles.input}
-          placeholder="Enter number"
-          returnKeyType="done"
-          onSubmitEditing={rest?.onSubmitEditing}
-        />
+       <TextInput
+  value={number || ""}
+  onChangeText={editable ? handleNumberChange : undefined}
+  editable={editable}
+  keyboardType="numeric"
+  style={styles.input}
+placeholder="Enter phone number"
+  
+  maxLength={selected.maxLength}
+  returnKeyType="done"
+  onSubmitEditing={rest?.onSubmitEditing}
+/>
       </View>
 
       {/* ERROR */}
@@ -142,15 +144,14 @@ export default function PhoneInput({
       ) : null}
 
       {/* VALIDATION */}
-      {!isValidLength && number.length > 0 ? (
-        <Text style={styles.errorText}>
-          Number must be {selected.minLength}
-          {selected.minLength !== selected.maxLength
-            ? `-${selected.maxLength}`
-            : ""} digits
-        </Text>
-      ) : null}
-
+{/* DIGIT HINT */}
+{required && !error ? (
+  <Text style={styles.helperText}>
+    {selected.minLength === selected.maxLength
+      ? `Enter ${selected.minLength} digit number`
+      : `Enter ${selected.minLength}-${selected.maxLength} digit number`}
+  </Text>
+) : null}
     </View>
   );
 }
@@ -221,6 +222,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
+  helperText: {
+  fontSize: 11,
+  color: "#806b6b",
+  marginTop: 4,
+  marginLeft: 2,
+},
   container: {
     flexDirection: "row",
     borderWidth: 1,

@@ -24,6 +24,7 @@ const formatPrice = (value: number | string): string => {
   return `${withCommas},${last3}`;
 };
 
+
 /* ─────────────────────────────────────────────
    SVG ICONS
 ───────────────────────────────────────────── */
@@ -52,6 +53,12 @@ const TrashIcon = ({ size = 13, color = "#fff" }: { size?: number; color?: strin
     <Path d="M8 6V4h8v2" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M19 6l-1 14H6L5 6" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     <Path d="M10 11v6M14 11v6" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+const LockIcon = ({ size = 13, color = "#fff" }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <Rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <Path d="M7 11V7a5 5 0 0 1 10 0v4" />
   </Svg>
 );
 
@@ -162,6 +169,10 @@ export default function PlanCard({
   const scale = useRef(new Animated.Value(1)).current;
   const [showToggleAlert, setShowToggleAlert] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
+  const isInUse = (plan.subscriber_count ?? 0) > 0;
+
+  const [showInUseAlert, setShowInUseAlert] = useState(false);
+  const [inUseAction, setInUseAction] = useState<"toggle" | "delete">("toggle");
 
   const isSmallPhone = width < 360;
   const isMobile     = width < 640;
@@ -220,12 +231,21 @@ export default function PlanCard({
           </View>
 
           {/* Badge — Selected only */}
-          {isSelected ? (
-            <View style={[styles.badge, { backgroundColor: accentColor }]}>
-              <SelectedIcon size={11} color="#fff" />
-              <Text style={styles.badgeText}>Selected</Text>
-            </View>
-          ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+  {isInUse && (
+    <View style={styles.inUseBadge}>
+      <Text style={styles.inUseBadgeText}>
+        In Use · {plan.subscriber_count}
+      </Text>
+    </View>
+  )}
+  {isSelected && (
+    <View style={[styles.badge, { backgroundColor: accentColor }]}>
+      <SelectedIcon size={11} color="#fff" />
+      <Text style={styles.badgeText}>Selected</Text>
+    </View>
+  )}
+</View>
         </View>
 
         {/* ── Price section ── */}
@@ -316,7 +336,14 @@ export default function PlanCard({
       {/* ── ACTION ROW: Toggle active / inactive + Delete ── */}
       <View style={styles.actionRow}>
         <Pressable
-          onPress={() => setShowToggleAlert(true)}
+          onPress={() => {
+  if (plan.is_active && (plan.subscriber_count ?? 0) > 0) {
+    setInUseAction("toggle");
+    setShowInUseAlert(true);
+  } else {
+    setShowToggleAlert(true);
+  }
+}}
           style={[
             styles.toggle,
             { backgroundColor: plan.is_active ? "#22c55e" : "#e5e7eb" },
@@ -339,7 +366,14 @@ export default function PlanCard({
         {/* Delete button — only when card is selected */}
         {showDelete && (
           <Pressable
-            onPress={() => setShowDeleteAlert(true)}
+            onPress={() => {
+  if ((plan.subscriber_count ?? 0) > 0) {
+    setInUseAction("delete");
+    setShowInUseAlert(true);
+  } else {
+    setShowDeleteAlert(true);
+  }
+}}
             style={({ pressed }) => [
               styles.deleteBtn,
               pressed && styles.deleteBtnPressed,
@@ -414,8 +448,43 @@ export default function PlanCard({
           </View>
         </View>
       </Modal>
+      {/* ── IN-USE WARNING ALERT (new) ── */}
+      <Modal transparent animationType="fade" visible={showInUseAlert} onRequestClose={() => setShowInUseAlert(false)}>
+        <View style={styles.alertOverlay}>
+          <View style={styles.alertBox}>
+            <View style={styles.inUseAlertIcon}>
+              <LockIcon size={22} color="#f59e0b" />
+            </View>
+            <Text style={styles.alertTitle}>
+              {inUseAction === "delete" ? "Cannot Delete Plan" : "Cannot Deactivate Plan"}
+            </Text>
+            <Text style={styles.alertMessage}>
+              <Text style={{ fontWeight: "700", color: "#0f172a" }}>
+                "{plan.plan_name}"
+              </Text>
+              {` is currently assigned to `}
+              <Text style={{ fontWeight: "700", color: "#f59e0b" }}>
+                {plan.subscriber_count} active client{plan.subscriber_count !== 1 ? "s" : ""}
+              </Text>
+              {inUseAction === "delete"
+                ? `. Please reassign or cancel those subscriptions before deleting this plan.`
+                : `. Please reassign or cancel those subscriptions before deactivating this plan.`}
+            </Text>
+            <View style={styles.alertButtons}>
+              <Pressable
+                style={[styles.alertBtn, styles.alertBtnOk]}
+                onPress={() => setShowInUseAlert(false)}
+              >
+                <Text style={styles.alertBtnActionText}>Got it</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      
     </Animated.View>
   );
+  
 }
 
 /* ─────────────────────────────────────────────
@@ -739,4 +808,46 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#ffffff",
   },
+
+  /* badge group */
+  badgeGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 0,
+  },
+
+  /* Lock hint beside toggle */
+  lockHint: {
+    marginLeft: 4,
+    justifyContent: "center",
+  },
+
+  /* Delete button locked state */
+  deleteBtnLocked: {
+    backgroundColor: "#94a3b8",
+  },
+
+  /* Got it button */
+  alertBtnOk: {
+    backgroundColor: "#f59e0b",
+  },
+
+  /* In-use icon row */
+  inUseAlertIcon: {
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  inUseBadge: {
+  backgroundColor: "#f59e0b",
+  paddingHorizontal: 8,
+  paddingVertical: 4,
+  borderRadius: 20,
+},
+inUseBadgeText: {
+  color: "#fff",
+  fontSize: 9,
+  fontWeight: "800",
+  letterSpacing: 0.5,
+},
 });

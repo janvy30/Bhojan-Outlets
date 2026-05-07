@@ -2,10 +2,10 @@ import { useState } from "react";
 import { View, Text, TextInput, StyleSheet, Pressable, useWindowDimensions } from "react-native";
 import Svg, { Path, Circle } from "react-native-svg";
 
-const COLUMN_WIDTH = 140;
-const INFO_WIDTH = 40;
+const COLUMN_WIDTH = 120;
+const INFO_WIDTH = 36;
 
-function IconUnfoldMore({ size = 16, color = "#9ca3af" }: { size?: number; color?: string }) {
+function IconUnfoldMore({ size = 13, color = "#9ca3af" }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M12 3l4 4H8l4-4zM12 21l-4-4h8l-4 4z" fill={color} />
@@ -13,7 +13,7 @@ function IconUnfoldMore({ size = 16, color = "#9ca3af" }: { size?: number; color
   );
 }
 
-function IconFilter({ size = 15, color = "#9ca3af" }: { size?: number; color?: string }) {
+function IconFilter({ size = 12, color = "#9ca3af" }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -21,7 +21,7 @@ function IconFilter({ size = 15, color = "#9ca3af" }: { size?: number; color?: s
   );
 }
 
-function IconSearch({ size = 18, color = "#9ca3af" }: { size?: number; color?: string }) {
+function IconSearch({ size = 15, color = "#9ca3af" }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="11" cy="11" r="8" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -30,7 +30,7 @@ function IconSearch({ size = 18, color = "#9ca3af" }: { size?: number; color?: s
   );
 }
 
-function IconClose({ size = 14, color = "#6b7280" }: { size?: number; color?: string }) {
+function IconClose({ size = 12, color = "#6b7280" }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M18 6L6 18M6 6l12 12" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -48,9 +48,9 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
   const { width } = useWindowDimensions();
   const isTablet = width >= 768 && width < 1024;
   const isDesktop = width >= 1024;
-  const isDesktopLarge = width >= 1280;
 
   const [openFilter, setOpenFilter] = useState<string | null>(null);
+  const [tempFilterValue, setTempFilterValue] = useState<string>("");
   const [positions, setPositions] = useState<
     Record<string, { x: number; y: number; width: number; height: number }>
   >({});
@@ -61,15 +61,37 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
   };
 
   const toggle = (key: string) => {
-    setOpenFilter((current) => (current === key ? null : key));
+    if (openFilter === key) {
+      setOpenFilter(null);
+      setTempFilterValue("");
+    } else {
+      setOpenFilter(key);
+      setTempFilterValue(filters[key] || "");
+    }
+  };
+
+  const handleApply = () => {
+    if (openFilter) {
+      onFilterChange(openFilter, tempFilterValue);
+      setOpenFilter(null);
+      setTempFilterValue("");
+    }
+  };
+
+  const handleClear = () => {
+    if (openFilter) {
+      setTempFilterValue("");
+      onFilterChange(openFilter, "");
+      setOpenFilter(null);
+    }
   };
 
   const active = openFilter ? positions[openFilter] : null;
-  const popupMinWidth = isDesktopLarge ? 260 : isTablet ? 220 : 200;
 
   return (
     <View style={{ zIndex: 100 }}>
       <View style={[styles.headerRow, isTablet && styles.headerRowTablet]}>
+        {/* Info column spacer */}
         <View style={styles.infoHeaderCell} />
 
         {columns.map((column) => {
@@ -81,29 +103,25 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
               style={[
                 styles.cell,
                 isDesktop && styles.cellDesktop,
-                isTablet && styles.cellTablet,
               ]}
               onLayout={(event) => handleLayout(column.key, event)}
             >
-              <View style={styles.leftSection}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.label, isTablet && styles.labelTablet]}
-                >
-                  {column.label}
-                </Text>
-              </View>
-
-              <View style={styles.rightSection}>
-                <IconUnfoldMore size={isTablet ? 17 : 15} color="#9ca3af" />
-                
+              <Text
+                numberOfLines={1}
+                style={[styles.label, isTablet && styles.labelTablet]}
+              >
+                {column.label}
+              </Text>
+              
+              <View style={styles.iconGroup}>
+                <IconUnfoldMore size={isTablet ? 14 : 12} color="#9ca3af" />
                 <Pressable
                   onPress={() => toggle(column.key)}
                   style={styles.filterBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 >
                   <IconFilter
-                    size={isTablet ? 16 : 14}
+                    size={isTablet ? 13 : 11}
                     color={activeFilter ? "#2563eb" : "#9ca3af"}
                   />
                 </Pressable>
@@ -119,35 +137,32 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
             styles.pop,
             {
               left: Math.max(0, active.x),
-              top: active.y + active.height + 12,
-              width: Math.max(active.width + 60, popupMinWidth),
+              top: active.y + active.height + 8,
+              width: Math.max(active.width + 40, 200),
               maxWidth: width - 24,
             },
           ]}
         >
-          <IconSearch size={isTablet ? 20 : 17} color="#9ca3af" />
+          <IconSearch size={isTablet ? 16 : 14} color="#9ca3af" />
           <TextInput
             autoFocus
-            value={filters[openFilter] || ""}
-            onChangeText={(value) => onFilterChange(openFilter, value)}
-            placeholder={`Filter ${columns.find((column) => column.key === openFilter)?.label}...`}
+            value={tempFilterValue}
+            onChangeText={setTempFilterValue}
+            placeholder={`Filter...`}
             placeholderTextColor="#9ca3af"
             style={[styles.input, isTablet && styles.inputTablet]}
             underlineColorAndroid="transparent"
             selectionColor="#2563eb"
+            onSubmitEditing={handleApply}
           />
-          {!!filters[openFilter] && (
-            <Pressable
-              onPress={() => {
-                onFilterChange(openFilter, "");
-                setOpenFilter(null);
-              }}
-              style={styles.clear}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <IconClose size={isTablet ? 15 : 13} color="#6b7280" />
+          <View style={styles.buttonContainer}>
+            <Pressable onPress={handleClear} style={[styles.button, styles.clearButton]}>
+              <Text style={styles.clearButtonText}>Clear</Text>
             </Pressable>
-          )}
+            <Pressable onPress={handleApply} style={[styles.button, styles.applyButton]}>
+              <Text style={styles.applyButtonText}>Apply</Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </View>
@@ -180,39 +195,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 6,
   },
   cellDesktop: {
     flexGrow: 1,
     flexBasis: 0,
     minWidth: COLUMN_WIDTH,
     flexShrink: 0,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  cellTablet: {
     paddingHorizontal: 8,
     paddingVertical: 6,
-    gap: 4,
   },
   label: {
     fontSize: 12,
     fontWeight: "600",
     color: "#374151",
-    textAlign: "center",
+    flex: 1,
   },
   labelTablet: {
     fontSize: 13,
   },
-  leftSection: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flex: 1,
-    justifyContent: "center",
-  },
-  rightSection: {
+  iconGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -225,9 +229,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#ffffff",
-    borderRadius: 10,
+    borderRadius: 8,
     paddingHorizontal: 10,
-    height: 40,
+    paddingVertical: 8,
+    minHeight: 42,
     shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowRadius: 14,
@@ -248,10 +253,31 @@ const styles = StyleSheet.create({
   inputTablet: {
     fontSize: 14,
   },
-  clear: {
-    marginLeft: 4,
-    backgroundColor: "#e5e7eb",
-    borderRadius: 999,
-    padding: 4,
+  buttonContainer: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  button: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  clearButton: {
+    backgroundColor: "#f3f4f6",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  clearButtonText: {
+    fontSize: 11,
+    color: "#6b7280",
+    fontWeight: "500",
+  },
+  applyButton: {
+    backgroundColor: "#2563eb",
+  },
+  applyButtonText: {
+    fontSize: 11,
+    color: "#ffffff",
+    fontWeight: "500",
   },
 });

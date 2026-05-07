@@ -39,27 +39,24 @@ export default function InactivePlansScreen() {
      When toggled back to INACTIVE, update in place (keep on screen).
   ========================= */
   const handleToggle = async (planId: string) => {
-    try {
-      const res = await api.put(`/plans/${planId}/toggle-status`);
+  try {
+    const res = await api.put(`/plans/${planId}/toggle-status`);
+    const newIsActive = Boolean(res.data?.data?.is_active);
 
-      // ✅ Backend now correctly returns the NEW is_active value
-      const newIsActive = Boolean(res.data?.data?.is_active);
-
-      if (newIsActive) {
-        // Plan went ACTIVE → remove from this screen entirely
-        setPlans((prev) => prev.filter((p) => p.plan_id !== planId));
-      } else {
-        // Plan stayed INACTIVE (toggled off again) → update in place
-        setPlans((prev) =>
-          prev.map((p) =>
-            p.plan_id === planId ? { ...p, is_active: false } : p
-          )
-        );
-      }
-    } catch (err) {
-      console.log("TOGGLE ERROR:", err);
+    if (newIsActive) {
+      setPlans((prev) => prev.filter((p) => p.plan_id !== planId));
+    } else {
+      setPlans((prev) =>
+        prev.map((p) =>
+          p.plan_id === planId ? { ...p, is_active: false } : p
+        )
+      );
     }
-  };
+    await fetchPlans(); // ✅ ADD THIS — re-fetch so subscriber_count is fresh
+  } catch (err) {
+    console.log("TOGGLE ERROR:", err);
+  }
+};
 
   // Only show plans where is_active is falsy — Boolean() normalises 0 and false
   const inactivePlans = plans.filter((p) => Boolean(p.is_active) === false);

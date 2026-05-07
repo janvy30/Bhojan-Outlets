@@ -3,17 +3,17 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Alert,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
   Switch,
   Modal,
   Pressable,
+  useWindowDimensions,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";  // ← ADD THIS IMPORT
+import { useFocusEffect } from "@react-navigation/native";
 import { useOutlets } from "../../hooks/useOutlets";
-import { useOutlet } from "../../context/OutletContext";      // ← ADD THIS IMPORT
+import { useOutlet } from "../../context/OutletContext";
 import api from "../../services/api";
 import { router } from "../../navigation/router";
 
@@ -27,15 +27,22 @@ type ColumnKey =
   | "email_primary"
   | "is_active";
 
-type Column = { key: ColumnKey; label: string; flex: number };
+type Column = { key: ColumnKey; label: string; flex: number; width: number };
 
 const COLUMNS: Column[] = [
-  { key: "restaurant_brand_name", label: "Restaurant",  flex: 2 },
-  { key: "legal_business_name",   label: "Legal Name",  flex: 1.8 },
-  { key: "city",                  label: "City",        flex: 1 },
-  { key: "mobile_primary",        label: "Phone",       flex: 1.4 },
-  { key: "email_primary",         label: "Email",       flex: 2 },
+  { key: "restaurant_brand_name", label: "Restaurant", flex: 2,   width: 180 },
+  { key: "legal_business_name",   label: "Legal Name", flex: 1.8, width: 160 },
+  { key: "city",                  label: "City",       flex: 1,   width: 110 },
+  { key: "mobile_primary",        label: "Phone",      flex: 1.4, width: 130 },
+  { key: "email_primary",         label: "Email",      flex: 2,   width: 190 },
 ];
+
+const COL_INFO    = 48;
+const COL_STATUS  = 110;
+const COL_TOGGLE  = 90;
+const COL_ACTIONS = 110;
+
+const WIDE_BREAKPOINT = 768;
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
@@ -52,17 +59,12 @@ function StatusBadge({ isActive }: { isActive: boolean }) {
 
 const badgeStyles = StyleSheet.create({
   badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderRadius: 20,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    alignSelf: "flex-start",
+    flexDirection: "row", alignItems: "center", gap: 5,
+    borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4, alignSelf: "flex-start",
   },
   activeBadge:   { backgroundColor: "#DCFCE7" },
   inactiveBadge: { backgroundColor: "#FEE2E2" },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  dot:  { width: 6, height: 6, borderRadius: 3 },
   text: { fontSize: 11, fontWeight: "700", letterSpacing: 0.2 },
 });
 
@@ -85,12 +87,7 @@ type PopupProps = {
 
 function PopupAlert({ visible, icon, title, message, buttons, onDismiss }: PopupProps) {
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      visible={visible}
-      onRequestClose={onDismiss}
-    >
+    <Modal transparent animationType="fade" visible={visible} onRequestClose={onDismiss}>
       <View style={popupStyles.overlay}>
         <View style={popupStyles.card}>
           {icon ? <Text style={popupStyles.icon}>{icon}</Text> : null}
@@ -106,12 +103,9 @@ function PopupAlert({ visible, icon, title, message, buttons, onDismiss }: Popup
                   btn.style === "cancel"      && popupStyles.btnCancel,
                   btn.style === "default"     && popupStyles.btnPrimary,
                   !btn.style                  && popupStyles.btnPrimary,
-                  pressed && popupStyles.btnPressed,
+                  pressed                     && popupStyles.btnPressed,
                 ]}
-                onPress={() => {
-                  onDismiss();
-                  btn.onPress?.();
-                }}
+                onPress={() => { onDismiss(); btn.onPress?.(); }}
               >
                 <Text
                   style={[
@@ -133,140 +127,248 @@ function PopupAlert({ visible, icon, title, message, buttons, onDismiss }: Popup
 
 const popupStyles = StyleSheet.create({
   overlay: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    flex: 1, backgroundColor: "rgba(15,23,42,0.45)",
+    alignItems: "center", justifyContent: "center", padding: 24,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 28,
-    width: "100%",
-    maxWidth: 380,
-    alignItems: "center",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 20,
+    backgroundColor: "#FFFFFF", borderRadius: 20, padding: 28,
+    width: "100%", maxWidth: 380, alignItems: "center",
+    shadowColor: "#0F172A", shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18, shadowRadius: 24, elevation: 20,
   },
-  icon: {
-    fontSize: 44,
-    marginBottom: 12,
-  },
+  icon:    { fontSize: 44, marginBottom: 12 },
   title: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F172A",
-    textAlign: "center",
-    marginBottom: 8,
-    letterSpacing: -0.2,
+    fontSize: 18, fontWeight: "800", color: "#0F172A",
+    textAlign: "center", marginBottom: 8, letterSpacing: -0.2,
   },
   message: {
-    fontSize: 14,
-    color: "#64748B",
-    textAlign: "center",
-    lineHeight: 21,
-    marginBottom: 24,
+    fontSize: 14, color: "#64748B", textAlign: "center",
+    lineHeight: 21, marginBottom: 24,
   },
-  btnRow: {
-    flexDirection: "row",
-    gap: 10,
-    width: "100%",
-  },
-  btn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  btnPrimary: {
-    backgroundColor: "#4F46E5",
-  },
-  btnCancel: {
-    backgroundColor: "#F1F5F9",
+  btnRow:         { flexDirection: "row", gap: 10, width: "100%" },
+  btn:            { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: "center" },
+  btnPrimary:     { backgroundColor: "#4F46E5" },
+  btnCancel:      { backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#E2E8F0" },
+  btnDestructive: { backgroundColor: "#EF4444" },
+  btnPressed:     { opacity: 0.82 },
+  btnText:            { fontSize: 14, fontWeight: "700", color: "#FFFFFF", letterSpacing: 0.2 },
+  btnTextCancel:      { color: "#475569" },
+  btnTextDestructive: { color: "#FFFFFF" },
+});
+
+// ─── Mobile Outlet Card ───────────────────────────────────────────────────────
+
+function OutletCard({
+  item,
+  togglingId,
+  onInfo,
+  onEdit,
+  onDelete,
+  onToggle,
+}: {
+  item: any;
+  togglingId: string | null;
+  onInfo: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <View style={cardStyles.card}>
+      {/* Top row: name + badges */}
+      <View style={cardStyles.topRow}>
+        <View style={cardStyles.nameWrap}>
+          <Text style={cardStyles.brandName} numberOfLines={1}>
+            {item.restaurant_brand_name || "—"}
+          </Text>
+          {item.is_parent && (
+            <View style={cardStyles.mainBadge}>
+              <Text style={cardStyles.mainBadgeText}>Main</Text>
+            </View>
+          )}
+        </View>
+        <StatusBadge isActive={item.is_active} />
+      </View>
+
+      {/* Info rows */}
+      <View style={cardStyles.infoGrid}>
+        {item.legal_business_name ? (
+          <View style={cardStyles.infoRow}>
+            <Text style={cardStyles.infoLabel}>Legal Name</Text>
+            <Text style={cardStyles.infoValue} numberOfLines={1}>{item.legal_business_name}</Text>
+          </View>
+        ) : null}
+        {item.city ? (
+          <View style={cardStyles.infoRow}>
+            <Text style={cardStyles.infoLabel}>City</Text>
+            <Text style={cardStyles.infoValue}>{item.city}</Text>
+          </View>
+        ) : null}
+        {item.mobile_primary ? (
+          <View style={cardStyles.infoRow}>
+            <Text style={cardStyles.infoLabel}>Phone</Text>
+            <Text style={cardStyles.infoValue}>{item.mobile_primary}</Text>
+          </View>
+        ) : null}
+        {item.email_primary ? (
+          <View style={cardStyles.infoRow}>
+            <Text style={cardStyles.infoLabel}>Email</Text>
+            <Text style={cardStyles.infoValue} numberOfLines={1}>{item.email_primary}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Divider */}
+      <View style={cardStyles.divider} />
+
+      {/* Bottom row: toggle + actions */}
+      <View style={cardStyles.bottomRow}>
+        {/* Toggle */}
+        <View style={cardStyles.toggleWrap}>
+          {togglingId === item.client_id ? (
+            <ActivityIndicator size="small" color="#4F46E5" />
+          ) : (
+            <Switch
+              value={item.is_active}
+              onValueChange={onToggle}
+              trackColor={{ false: "#E5E7EB", true: "#818CF8" }}
+              thumbColor={item.is_active ? "#4F46E5" : "#94A3B8"}
+              ios_backgroundColor="#E5E7EB"
+              disabled={item.is_parent}
+            />
+          )}
+          <Text style={cardStyles.toggleLabel}>
+            {item.is_active ? "Active" : "Inactive"}
+          </Text>
+        </View>
+
+        {/* Action buttons */}
+        <View style={cardStyles.actionBtns}>
+          <TouchableOpacity style={cardStyles.infoBtn} onPress={onInfo} activeOpacity={0.75}>
+            <Text style={cardStyles.infoBtnText}>i</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={cardStyles.editBtn} onPress={onEdit} activeOpacity={0.75}>
+            <Text style={cardStyles.editBtnText}>✎</Text>
+          </TouchableOpacity>
+          {!item.is_parent && (
+            <TouchableOpacity style={cardStyles.deleteBtn} onPress={onDelete} activeOpacity={0.75}>
+              <Text style={cardStyles.deleteBtnText}>🗑</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const cardStyles = StyleSheet.create({
+  card: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: "#E2E8F0",
+    padding: 14,
+    marginBottom: 10,
+    shadowColor: "#1E3A5F",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  btnDestructive: {
-    backgroundColor: "#EF4444",
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+    gap: 8,
   },
-  btnPressed: {
-    opacity: 0.82,
+  nameWrap: {
+    flexDirection: "row", alignItems: "center", gap: 6, flex: 1,
   },
-  btnText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#FFFFFF",
-    letterSpacing: 0.2,
+  brandName: {
+    fontSize: 15, fontWeight: "800", color: "#0F172A", flexShrink: 1,
   },
-  btnTextCancel: {
-    color: "#475569",
+  mainBadge: {
+    backgroundColor: "#EEF2FF", borderRadius: 5,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 1, borderColor: "#C7D2FE",
   },
-  btnTextDestructive: {
-    color: "#FFFFFF",
+  mainBadgeText: { fontSize: 10, color: "#4F46E5", fontWeight: "700", letterSpacing: 0.2 },
+
+  infoGrid: { gap: 5, marginBottom: 2 },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  infoLabel: {
+    fontSize: 11, fontWeight: "700", color: "#94A3B8",
+    textTransform: "uppercase", letterSpacing: 0.4, width: 76,
   },
+  infoValue: { fontSize: 13, color: "#334155", fontWeight: "500", flex: 1 },
+
+  divider: { height: 1, backgroundColor: "#F1F5F9", marginVertical: 12 },
+
+  bottomRow: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+  },
+  toggleWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
+  toggleLabel: { fontSize: 12, color: "#64748B", fontWeight: "600" },
+
+  actionBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
+  infoBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#EEF2FF", borderWidth: 1, borderColor: "#C7D2FE",
+    alignItems: "center", justifyContent: "center",
+  },
+  infoBtnText: {
+    fontSize: 13, color: "#4F46E5", fontWeight: "800",
+    fontStyle: "italic", lineHeight: 16, marginTop: -1,
+  },
+  editBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE",
+    alignItems: "center", justifyContent: "center",
+  },
+  editBtnText: { fontSize: 15, color: "#2563EB", lineHeight: 18 },
+  deleteBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#FFF5F5", borderWidth: 1, borderColor: "#FED7D7",
+    alignItems: "center", justifyContent: "center",
+  },
+  deleteBtnText: { fontSize: 13 },
 });
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function OutletsScreen() {
   const { outlets, loading, refresh } = useOutlets();
+  const { width: screenWidth } = useWindowDimensions();
+  const isWide = screenWidth >= WIDE_BREAKPOINT;
 
-  // ── FIX 1: Re-fetch whenever this screen comes back into focus ──────────────
-  // This handles the case where the user navigates to outlet-onboarding (edit/add),
-  // makes changes, and returns. Without this the list stays stale.
   useFocusEffect(
-    React.useCallback(() => {
-      refresh();
-    }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    React.useCallback(() => { refresh(); }, []) // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // ── FIX 2: Also re-fetch when the selected outlet changes in the dropdown ───
-  // useOutlets should already react to outlet changes if it reads from OutletContext,
-  // but if it doesn't, this ensures it.
   const { selectedOutlet } = useOutlet();
   const prevOutletRef = React.useRef(selectedOutlet?.client_id);
   React.useEffect(() => {
     if (
       prevOutletRef.current !== undefined &&
       prevOutletRef.current !== selectedOutlet?.client_id
-    ) {
-      refresh();
-    }
+    ) { refresh(); }
     prevOutletRef.current = selectedOutlet?.client_id;
   }, [selectedOutlet?.client_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totalOutlets = outlets.length;
 
-  // ── Popup state ──────────────────────────────────────────────────────────────
   const [popup, setPopup] = React.useState<{
-    visible: boolean;
-    icon?: string;
-    title: string;
-    message: string;
-    buttons: PopupButton[];
-  }>({
-    visible: false,
-    title: "",
-    message: "",
-    buttons: [],
-  });
+    visible: boolean; icon?: string; title: string;
+    message: string; buttons: PopupButton[];
+  }>({ visible: false, title: "", message: "", buttons: [] });
 
-  const showPopup = (config: Omit<typeof popup, "visible">) =>
-    setPopup({ ...config, visible: true });
+  const showPopup    = (cfg: Omit<typeof popup, "visible">) => setPopup({ ...cfg, visible: true });
+  const dismissPopup = () => setPopup((p) => ({ ...p, visible: false }));
 
-  const dismissPopup = () =>
-    setPopup((prev) => ({ ...prev, visible: false }));
-
-  // ── Plan / sort state ────────────────────────────────────────────────────────
   const [planInfo, setPlanInfo] = React.useState<{
-    outlets_allowed: number;
-    current_outlets: number;
-    is_limit_reached: boolean;
-    plan_name: string;
+    outlets_allowed: number; current_outlets: number;
+    is_limit_reached: boolean; plan_name: string;
   } | null>(null);
 
   const [sortKey, setSortKey] = React.useState<ColumnKey>("restaurant_brand_name");
@@ -280,9 +382,7 @@ export default function OutletsScreen() {
           headers: { "X-Skip-Outlet-Header": "true" },
         });
         setPlanInfo(res.data.data);
-      } catch (err: any) {
-        // Non-fatal — plan info is for display only
-      }
+      } catch (_) { /* Non-fatal */ }
     };
     fetchPlan();
   }, [outlets]);
@@ -304,20 +404,17 @@ export default function OutletsScreen() {
     return sortDir === "asc" ? cmp : -cmp;
   });
 
-  // ── Toggle Active / Inactive ─────────────────────────────────────────────────
+  // ── Toggle Active / Inactive ───────────────────────────────────────────────
   const toggleStatusFromList = (item: any) => {
     if (item.is_parent) {
       showPopup({
-        icon: "🔒",
-        title: "Not Allowed",
+        icon: "🔒", title: "Not Allowed",
         message: "The main branch outlet cannot be deactivated.",
         buttons: [{ text: "OK", style: "default" }],
       });
       return;
     }
-
     const willBeActive = !item.is_active;
-
     showPopup({
       icon: willBeActive ? "✅" : "⚠️",
       title: willBeActive ? "Activate Outlet?" : "Deactivate Outlet?",
@@ -339,20 +436,15 @@ export default function OutletsScreen() {
               );
               refresh();
               showPopup({
-                icon: willBeActive ? "" : "",
+                icon: willBeActive ? "✅" : "⛔",
                 title: "Status Updated",
                 message: `"${item.restaurant_brand_name}" is now ${willBeActive ? "Active" : "Inactive"}.`,
                 buttons: [{ text: "OK", style: "default" }],
               });
             } catch (err: any) {
-              const msg =
-                err?.response?.data?.message ||
-                err?.message ||
-                "Failed to update outlet status. Please try again.";
               showPopup({
-                icon: "",
-                title: "Status Update Failed",
-                message: msg,
+                icon: "❌", title: "Status Update Failed",
+                message: err?.response?.data?.message || err?.message || "Failed to update outlet status.",
                 buttons: [{ text: "OK", style: "default" }],
               });
             } finally {
@@ -364,84 +456,62 @@ export default function OutletsScreen() {
     });
   };
 
-  // ── Open Info ────────────────────────────────────────────────────────────────
+  // ── Open Info ──────────────────────────────────────────────────────────────
   const openInfo = async (item: any) => {
     let outletData = item;
     try {
       const res = await api.get(`/clients/children/${item.client_id}`);
       const fresh = res.data?.data || res.data;
-      if (fresh && fresh.client_id) outletData = fresh;
-    } catch (_err) {
-      // Non-fatal: fall back to list data silently
-    }
-    router.push({
-      pathname: "/client/outlet-onboarding",
-      params: { client: outletData, viewOnly: true },
-    });
+      if (fresh?.client_id) outletData = fresh;
+    } catch (_) { /* Non-fatal */ }
+    router.push({ pathname: "/client/outlet-onboarding", params: { client: outletData, viewOnly: true } });
   };
 
-  // ── Edit ─────────────────────────────────────────────────────────────────────
+  // ── Edit ───────────────────────────────────────────────────────────────────
   const handleEdit = (client: any) => {
     showPopup({
-      icon: "✏️",
-      title: "Edit Outlet",
+      icon: "✏️", title: "Edit Outlet",
       message: `You are about to edit "${client.restaurant_brand_name}". Any changes will be saved upon submission.`,
       buttons: [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Continue",
-          style: "default",
-          onPress: () => {
-            router.push({
-              pathname: "/client/outlet-onboarding",
-              params: { client, viewOnly: false },
-            });
-            // Note: refresh() is called automatically via useFocusEffect
-            // when this screen regains focus after navigation returns
-          },
+          text: "Continue", style: "default",
+          onPress: () => router.push({ pathname: "/client/outlet-onboarding", params: { client, viewOnly: false } }),
         },
       ],
     });
   };
 
-  // ── Delete ───────────────────────────────────────────────────────────────────
+  // ── Delete ─────────────────────────────────────────────────────────────────
   const handleDelete = (client: any) => {
     if (client.is_parent) {
       showPopup({
-        icon: "🔒",
-        title: "Cannot Delete",
+        icon: "🔒", title: "Cannot Delete",
         message: "The main branch outlet cannot be deleted.",
         buttons: [{ text: "OK", style: "default" }],
       });
       return;
     }
-
     showPopup({
-      icon: "🗑️",
-      title: "Delete Outlet?",
+      icon: "🗑️", title: "Delete Outlet?",
       message: `Are you sure you want to delete "${client.restaurant_brand_name}"? This action will deactivate the outlet and cannot be undone.`,
       buttons: [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Delete",
-          style: "destructive",
+          text: "Delete", style: "destructive",
           onPress: async () => {
             try {
               await api.delete(`/clients/children/${client.client_id}`);
               refresh();
               showPopup({
-                icon: "",
-                title: "Outlet Deleted",
+                icon: "✅", title: "Outlet Deleted",
                 message: `"${client.restaurant_brand_name}" has been removed successfully.`,
                 buttons: [{ text: "OK", style: "default" }],
               });
             } catch (error: any) {
-              const msg =
-                error?.response?.data?.message || "Failed to delete outlet. Please try again.";
               showPopup({
-                icon: "",
-                title: "Delete Failed",
-                message: msg,
+                icon: "❌", title: "Delete Failed",
+                message: error?.response?.data?.message || "Failed to delete outlet. Please try again.",
                 buttons: [{ text: "OK", style: "default" }],
               });
             }
@@ -451,28 +521,125 @@ export default function OutletsScreen() {
     });
   };
 
-  // ── Add Outlet ───────────────────────────────────────────────────────────────
+  // ── Add Outlet ─────────────────────────────────────────────────────────────
   const handleAddOutlet = () => {
     if (isLimitReached) {
       showPopup({
-        icon: "",
-        title: "Outlet Limit Reached",
+        icon: "🚫", title: "Outlet Limit Reached",
         message: planInfo
-          ? `Your plan "${planInfo.plan_name}" allows ${planInfo.outlets_allowed} outlet(s). Please upgrade your plan to add more outlets.`
+          ? `Your plan "${planInfo.plan_name}" allows ${planInfo.outlets_allowed} outlet(s). Please upgrade your plan.`
           : "You have reached the outlet limit. Please upgrade your plan.",
         buttons: [{ text: "OK", style: "default" }],
       });
       return;
     }
     router.push("/client/outlet-onboarding");
-    // Note: refresh() fires automatically via useFocusEffect when screen regains focus
   };
 
-  // ─── RENDER ──────────────────────────────────────────────────────────────────
+  // ── Column style helpers ───────────────────────────────────────────────────
+  const colStyle = (col: Column) =>
+    isWide ? { flex: col.flex } : { width: col.width };
+
+  // ── Table Head (web/tablet only) ──────────────────────────────────────────
+  const renderTableHead = () => (
+    <View style={styles.thead}>
+      <View style={[styles.th, { width: COL_INFO }]} />
+      {COLUMNS.map((col) => (
+        <TouchableOpacity
+          key={col.key}
+          style={[styles.th, colStyle(col)]}
+          onPress={() => handleSort(col.key)}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.thText}>{col.label}</Text>
+          <Text style={styles.sortIcon}>
+            {sortKey === col.key ? (sortDir === "asc" ? " ↑" : " ↓") : " ↕"}
+          </Text>
+        </TouchableOpacity>
+      ))}
+      <View style={[styles.th, { width: COL_STATUS }]}>
+        <Text style={styles.thText}>Status</Text>
+      </View>
+      <View style={[styles.th, { width: COL_TOGGLE }]}>
+        <Text style={styles.thText}>Active</Text>
+      </View>
+      <View style={[styles.th, { width: COL_ACTIONS }]}>
+        <Text style={styles.thText}>Actions</Text>
+      </View>
+    </View>
+  );
+
+  // ── Table Row (web/tablet only) ───────────────────────────────────────────
+  const renderRow = (item: any, idx: number) => (
+    <View
+      key={item.client_id}
+      style={[styles.tr, idx % 2 === 0 ? styles.trEven : styles.trOdd]}
+    >
+      <TouchableOpacity
+        style={[styles.td, { width: COL_INFO }]}
+        onPress={() => openInfo(item)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.infoIconWrap}>
+          <Text style={styles.infoIconText}>i</Text>
+        </View>
+      </TouchableOpacity>
+
+      {COLUMNS.map((col) => (
+        <View key={col.key} style={[styles.td, colStyle(col)]}>
+          {col.key === "restaurant_brand_name" ? (
+            <View style={styles.nameCell}>
+              <Text style={styles.brandName} numberOfLines={1}>{item[col.key] || "—"}</Text>
+              {item.is_parent && (
+                <View style={styles.mainBadge}>
+                  <Text style={styles.mainBadgeText}>Main</Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            <Text style={styles.tdText} numberOfLines={1}>{item[col.key] || "—"}</Text>
+          )}
+        </View>
+      ))}
+
+      <View style={[styles.td, { width: COL_STATUS }, styles.statusCell]}>
+        <StatusBadge isActive={item.is_active} />
+      </View>
+
+      <View style={[styles.td, { width: COL_TOGGLE }, styles.toggleCell]}>
+        {togglingId === item.client_id ? (
+          <ActivityIndicator size="small" color="#4F46E5" />
+        ) : (
+          <Switch
+            value={item.is_active}
+            onValueChange={() => toggleStatusFromList(item)}
+            trackColor={{ false: "#E5E7EB", true: "#818CF8" }}
+            thumbColor={item.is_active ? "#4F46E5" : "#94A3B8"}
+            ios_backgroundColor="#E5E7EB"
+            disabled={item.is_parent}
+          />
+        )}
+      </View>
+
+      <View style={[styles.td, { width: COL_ACTIONS }, styles.actionsRow]}>
+        <TouchableOpacity style={styles.editIconBtn} onPress={() => handleEdit(item)} activeOpacity={0.75}>
+          <Text style={styles.editIconText}>✎</Text>
+        </TouchableOpacity>
+        {!item.is_parent ? (
+          <TouchableOpacity style={styles.deleteIconBtn} onPress={() => handleDelete(item)} activeOpacity={0.75}>
+            <Text style={styles.deleteIconText}>🗑</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.deleteIconPlaceholder} />
+        )}
+      </View>
+    </View>
+  );
+
+  // ─── RENDER ───────────────────────────────────────────────────────────────
   return (
     <View style={styles.screen}>
 
-      {/* ── Custom Popup Alert ── */}
       <PopupAlert
         visible={popup.visible}
         icon={popup.icon}
@@ -484,27 +651,23 @@ export default function OutletsScreen() {
 
       {/* ── Page Header ── */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>Outlets</Text>
           <View style={styles.headerMetaRow}>
             <Text style={styles.headerSub}>
-              {loading
-                ? "Loading…"
-                : `${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
+              {loading ? "Loading…" : `${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
             </Text>
             {planInfo && (
-  <>
-    <View style={styles.metaDot} />
-    <Text style={styles.limitText}>
-      {Math.max(
-        planInfo.outlets_allowed -
-          outlets.filter((o: any) => !o.is_parent).length,
-        0
-      )}{" "}
-      outlets left
-    </Text>
-  </>
-)}
+              <>
+                <View style={styles.metaDot} />
+                <Text style={styles.limitText}>
+                  {Math.max(
+                    planInfo.outlets_allowed - outlets.filter((o: any) => !o.is_parent).length,
+                    0
+                  )}{" "}outlets left
+                </Text>
+              </>
+            )}
           </View>
         </View>
 
@@ -520,7 +683,7 @@ export default function OutletsScreen() {
 
       <View style={styles.divider} />
 
-      {/* ── Table ── */}
+      {/* ── Content ── */}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="small" color="#4F46E5" />
@@ -532,141 +695,38 @@ export default function OutletsScreen() {
           <Text style={styles.emptyTitle}>No outlets yet</Text>
           <Text style={styles.centerText}>Tap "Add Outlet" to onboard your first outlet.</Text>
         </View>
-      ) : (
+      ) : isWide ? (
+        /* ── Wide / Web / Tablet → Table layout (untouched) ── */
         <View style={styles.tableContainer}>
-
-          {/* ── Table Head ── */}
-          <View style={styles.thead}>
-            {/* Info col */}
-            <View style={[styles.th, styles.colInfo]} />
-
-            {/* Data cols */}
-            {COLUMNS.map((col) => (
-              <TouchableOpacity
-                key={col.key}
-                style={[styles.th, { flex: col.flex }]}
-                onPress={() => handleSort(col.key)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.thText}>{col.label}</Text>
-                <Text style={styles.sortIcon}>
-                  {sortKey === col.key ? (sortDir === "asc" ? " ↑" : " ↓") : " ↕"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-
-            {/* Status col */}
-            <View style={[styles.th, styles.colStatus]}>
-              <Text style={styles.thText}>Status</Text>
-            </View>
-
-            {/* Toggle col */}
-            <View style={[styles.th, styles.colToggle]}>
-              <Text style={styles.thText}>Active</Text>
-            </View>
-
-            {/* Actions col */}
-            <View style={[styles.th, styles.colActions]}>
-              <Text style={styles.thText}>Actions</Text>
-            </View>
-          </View>
-
-          {/* ── Table Body ── */}
+          {renderTableHead()}
           <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 20 }}
-              nestedScrollEnabled={true}   // ✅ IMPORTANT
-            >
-            {sorted.map((item: any, idx: number) => (
-              <View
-                key={item.client_id}
-                style={[styles.tr, idx % 2 === 0 ? styles.trEven : styles.trOdd]}
-              >
-                {/* Info icon */}
-                <TouchableOpacity
-                  style={[styles.td, styles.colInfo]}
-                  onPress={() => openInfo(item)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.infoIconWrap}>
-                    <Text style={styles.infoIconText}>i</Text>
-                  </View>
-                </TouchableOpacity>
-
-                {/* Data cells */}
-                {COLUMNS.map((col) => (
-                  <View key={col.key} style={[styles.td, { flex: col.flex }]}>
-                    {col.key === "restaurant_brand_name" ? (
-                      <View style={styles.nameCell}>
-                        <Text style={styles.brandName} numberOfLines={1}>
-                          {item[col.key] || "—"}
-                        </Text>
-                        {item.is_parent && (
-                          <View style={styles.mainBadge}>
-                            <Text style={styles.mainBadgeText}>Main</Text>
-                          </View>
-                        )}
-                      </View>
-                    ) : (
-                      <Text style={styles.tdText} numberOfLines={1}>
-                        {item[col.key] || "—"}
-                      </Text>
-                    )}
-                  </View>
-                ))}
-
-                {/* Status badge column */}
-                <View style={[styles.td, styles.colStatus, styles.statusCell]}>
-                  <StatusBadge isActive={item.is_active} />
-                </View>
-
-                {/* Active / Inactive Toggle column */}
-                <View style={[styles.td, styles.colToggle, styles.toggleCell]}>
-                  {togglingId === item.client_id ? (
-                    <ActivityIndicator size="small" color="#4F46E5" />
-                  ) : (
-                    <Switch
-                      value={item.is_active}
-                      onValueChange={() => toggleStatusFromList(item)}
-                      trackColor={{ false: "#E5E7EB", true: "#818CF8" }}
-                      thumbColor={item.is_active ? "#4F46E5" : "#94A3B8"}
-                      ios_backgroundColor="#E5E7EB"
-                      disabled={item.is_parent}
-                    />
-                  )}
-                </View>
-
-                {/* Actions column */}
-                <View style={[styles.td, styles.colActions, styles.actionsRow]}>
-                  {/* Edit */}
-                  <TouchableOpacity
-                    style={styles.editIconBtn}
-                    onPress={() => handleEdit(item)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.editIconText}>✎</Text>
-                  </TouchableOpacity>
-
-                  {/* Delete */}
-                  {!item.is_parent ? (
-                    <TouchableOpacity
-                      style={styles.deleteIconBtn}
-                      onPress={() => handleDelete(item)}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={styles.deleteIconText}>🗑</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.deleteIconPlaceholder} />
-                  )}
-                </View>
-              </View>
-            ))}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            nestedScrollEnabled={true}
+          >
+            {sorted.map((item: any, idx: number) => renderRow(item, idx))}
           </ScrollView>
-
         </View>
+      ) : (
+        /* ── Mobile → Card layout ── */
+        <ScrollView
+          style={styles.cardScroll}
+          contentContainerStyle={styles.cardScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {sorted.map((item: any) => (
+            <OutletCard
+              key={item.client_id}
+              item={item}
+              togglingId={togglingId}
+              onInfo={() => openInfo(item)}
+              onEdit={() => handleEdit(item)}
+              onDelete={() => handleDelete(item)}
+              onToggle={() => toggleStatusFromList(item)}
+            />
+          ))}
+        </ScrollView>
       )}
-
     </View>
   );
 }
@@ -678,63 +738,27 @@ const styles = StyleSheet.create({
 
   /* ── Header ── */
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E8EDF5",
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16,
+    backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E8EDF5",
+    flexWrap: "wrap", gap: 10,
   },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.4,
-  },
-  headerMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 4,
-    gap: 6,
-  },
-  headerSub: {
-    fontSize: 12,
-    color: "#94A3B8",
-    fontWeight: "500",
-  },
-  metaDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "#CBD5E1",
-  },
-  limitText: {
-    fontSize: 12,
-    color: "#64748B",
-    fontWeight: "500",
-  },
-  limitReached: { color: "#DC2626", fontWeight: "700" },
+  headerLeft:    { flexShrink: 1 },
+  headerTitle: { fontSize: 22, fontWeight: "800", color: "#0F172A", letterSpacing: -0.4 },
+  headerMetaRow: { flexDirection: "row", alignItems: "center", marginTop: 4, gap: 6, flexWrap: "wrap" },
+  headerSub:    { fontSize: 12, color: "#94A3B8", fontWeight: "500" },
+  metaDot:      { width: 3, height: 3, borderRadius: 2, backgroundColor: "#CBD5E1" },
+  limitText:    { fontSize: 12, color: "#64748B", fontWeight: "500" },
 
   addBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "#4F46E5",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    shadowColor: "#4F46E5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+    flexDirection: "row", alignItems: "center", gap: 5,
+    backgroundColor: "#4F46E5", paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: 10, shadowColor: "#4F46E5",
+    shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5,
   },
   addBtnDisabled: { backgroundColor: "#9CA3AF", shadowOpacity: 0, elevation: 0 },
-  addBtnPlus: { color: "#FFFFFF", fontSize: 16, fontWeight: "800", lineHeight: 18 },
-  addBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13, letterSpacing: 0.2 },
+  addBtnPlus:     { color: "#FFFFFF", fontSize: 16, fontWeight: "800", lineHeight: 18 },
+  addBtnText:     { color: "#FFFFFF", fontWeight: "700", fontSize: 13, letterSpacing: 0.2 },
 
   divider: { height: 1, backgroundColor: "#E2E8F0" },
 
@@ -744,151 +768,69 @@ const styles = StyleSheet.create({
   emptyIcon:  { fontSize: 48, marginBottom: 4 },
   emptyTitle: { fontSize: 17, fontWeight: "700", color: "#0F172A" },
 
-  /* ── Table Container ── */
+  /* ── Mobile card scroll ── */
+  cardScroll: { flex: 1 },
+  cardScrollContent: { padding: 14, paddingBottom: 24 },
+
+  /* ── Table Container (web/tablet) ── */
   tableContainer: {
-    flex: 1,
-    overflow: "hidden", 
-    backgroundColor: "#FFFFFF",
-    margin: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#DDE3EE",
-    shadowColor: "#1E3A5F",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    flex: 1, overflow: "hidden", backgroundColor: "#FFFFFF",
+    margin: 16, borderRadius: 16, borderWidth: 1, borderColor: "#DDE3EE",
+    shadowColor: "#1E3A5F", shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
   },
 
   /* ── Table Head ── */
   thead: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5FD",
-    borderBottomWidth: 2,
-    borderBottomColor: "#DDE3EE",
+    flexDirection: "row", backgroundColor: "#F1F5FD",
+    borderBottomWidth: 2, borderBottomColor: "#DDE3EE",
   },
-  th: {
-    paddingVertical: 13,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  thText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#4F6484",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
+  th: { paddingVertical: 13, paddingHorizontal: 12, flexDirection: "row", alignItems: "center" },
+  thText: { fontSize: 11, fontWeight: "800", color: "#4F6484", textTransform: "uppercase", letterSpacing: 0.6 },
   sortIcon: { fontSize: 9, color: "#A0AABF", marginLeft: 2 },
 
   /* ── Table Rows ── */
-  tr: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderBottomColor: "#EDF0F7",
-    minHeight: 56,
-  },
+  tr: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#EDF0F7", minHeight: 56 },
   trEven: { backgroundColor: "#FFFFFF" },
   trOdd:  { backgroundColor: "#F8FAFD" },
-
   td:     { paddingVertical: 14, paddingHorizontal: 12, justifyContent: "center" },
   tdText: { fontSize: 13, color: "#334155", fontWeight: "500" },
 
-  /* ── Fixed columns ── */
-  colInfo:    { width: 48 },
-  colStatus:  { width: 110 },
-  colToggle:  { width: 90 },
-  colActions: { width: 110 },
-
-  /* ── Info icon ── */
   infoIconWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    borderColor: "#818CF8",
-    backgroundColor: "#EEF2FF",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 26, height: 26, borderRadius: 13, borderWidth: 1.5,
+    borderColor: "#818CF8", backgroundColor: "#EEF2FF",
+    alignItems: "center", justifyContent: "center",
   },
   infoIconText: {
-    fontSize: 13,
-    color: "#4F46E5",
-    fontWeight: "800",
-    fontStyle: "italic",
-    lineHeight: 16,
-    marginTop: -1,
+    fontSize: 13, color: "#4F46E5", fontWeight: "800",
+    fontStyle: "italic", lineHeight: 16, marginTop: -1,
   },
 
-  /* ── Name cell ── */
-  nameCell: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  brandName: { fontSize: 13, fontWeight: "700", color: "#0F172A", flexShrink: 1 },
+  nameCell:      { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  brandName:     { fontSize: 13, fontWeight: "700", color: "#0F172A", flexShrink: 1 },
   mainBadge: {
-    backgroundColor: "#EEF2FF",
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: "#C7D2FE",
+    backgroundColor: "#EEF2FF", borderRadius: 5,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 1, borderColor: "#C7D2FE",
   },
   mainBadgeText: { fontSize: 10, color: "#4F46E5", fontWeight: "700", letterSpacing: 0.2 },
 
-  /* ── Status cell ── */
-  statusCell: {
-    alignItems: "flex-start",
-    justifyContent: "center",
-  },
+  statusCell:  { alignItems: "flex-start", justifyContent: "center" },
+  toggleCell:  { alignItems: "center", justifyContent: "center" },
+  actionsRow:  { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
 
-  /* ── Toggle cell ── */
-  toggleCell: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  /* ── Actions row ── */
-  actionsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 4,
-  },
-
-  /* Edit icon button */
   editIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: "#EFF6FF",
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE",
+    alignItems: "center", justifyContent: "center",
   },
-  editIconText: {
-    fontSize: 15,
-    color: "#2563EB",
-    lineHeight: 18,
-  },
+  editIconText: { fontSize: 15, color: "#2563EB", lineHeight: 18 },
 
-  /* Delete icon button */
   deleteIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: "#FFF5F5",
-    borderWidth: 1,
-    borderColor: "#FED7D7",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#FFF5F5", borderWidth: 1, borderColor: "#FED7D7",
+    alignItems: "center", justifyContent: "center",
   },
-  deleteIconText: {
-    fontSize: 13,
-  },
-
-  /* Invisible placeholder for parent rows (no delete) */
-  deleteIconPlaceholder: {
-    width: 32,
-    height: 32,
-  },
+  deleteIconText: { fontSize: 13 },
+  deleteIconPlaceholder: { width: 32, height: 32 },
 });

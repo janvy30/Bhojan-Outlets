@@ -71,6 +71,7 @@ const TrashIcon = ({ size = 16, color = "white" }) => (
 
 export default function QRCard({ qr, onRefresh }: any) {
   const [previewVisible, setPreviewVisible] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const { isSmallPhone, isMobile } = useBreakpoint()
   const [confirmType, setConfirmType] = useState<"toggle" | "delete" | null>(null)
   const [pendingStatus, setPendingStatus] = useState<boolean | null>(null)
@@ -109,13 +110,21 @@ export default function QRCard({ qr, onRefresh }: any) {
     }
   }
 
+  // 👇 ONLY CHANGE - Modified handleView function
   const handleView = () => {
-  if (fileType === "image") {
-    setPreviewVisible(true)
-  } else {
-    window.open(qr.image, "_blank")
+    // Check if QR is inactive
+    if (!isActive) {
+      setErrorMessage("This QR code is deactivated and cannot be viewed.")
+      return
+    }
+
+    // If active, proceed normally
+    if (fileType === "image") {
+      setPreviewVisible(true)
+    } else {
+      window.open(qr.image, "_blank")
+    }
   }
-}
 
 const handleDownload = async () => {
   try {
@@ -224,6 +233,25 @@ const handleDownload = async () => {
           style={styles.previewImage}
           resizeMode="contain"
         />
+      </View>
+    )}
+
+    {/* ─── ERROR MESSAGE MODAL ─── */}
+    {errorMessage && (
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalBox}>
+          <Text style={styles.modalTitle}>Access Denied</Text>
+          <Text style={styles.modalDesc}>{errorMessage}</Text>
+          
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={styles.confirmBtn}
+              onPress={() => setErrorMessage(null)}
+            >
+              <Text style={styles.confirmText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
     )}
 

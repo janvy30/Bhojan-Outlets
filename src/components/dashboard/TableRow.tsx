@@ -1,10 +1,10 @@
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from "react-native";
 import Svg, { Path, Circle } from "react-native-svg";
 
-export const COLUMN_WIDTH = 120; // ✅ Decreased from 140 to 120
-export const INFO_WIDTH = 36;    // ✅ Decreased from 40 to 36
+export const COLUMN_WIDTH = 120;
+export const INFO_WIDTH = 36;
 
-function IconInfoCircle({ size = 18, color = "#2563eb" }: { size?: number; color?: string }) {
+function IconInfoCircle({ size = 16, color = "#2563eb" }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -17,7 +17,7 @@ const formatCellData = (value: any, columnKey: string): string => {
   if (value === null || value === undefined) return "-";
   let stringValue = String(value).trim();
   
-  if (columnKey.toLowerCase().includes("stat") || columnKey.toLowerCase() === "status") {
+  if (columnKey.toLowerCase().includes("status")) {
     if (stringValue.toLowerCase() === "active") return "Active";
     if (stringValue.toLowerCase() === "inactive") return "Inactive";
     return stringValue.charAt(0).toUpperCase() + stringValue.slice(1).toLowerCase();
@@ -28,18 +28,6 @@ const formatCellData = (value: any, columnKey: string): string => {
     if (stringValue.toLowerCase() === "basic") return "Basic";
     if (stringValue.toLowerCase() === "pro") return "Pro";
     return stringValue.charAt(0).toUpperCase() + stringValue.slice(1).toLowerCase();
-  }
-  
-  if (columnKey.toLowerCase().includes("name")) {
-    return stringValue.split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' ');
-  }
-  
-  if (columnKey.toLowerCase() === "city") {
-    return stringValue.split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-      .join(' ');
   }
   
   if (columnKey.toLowerCase().includes("email")) {
@@ -54,25 +42,13 @@ const formatCellData = (value: any, columnKey: string): string => {
     return stringValue;
   }
   
-  if (columnKey.toLowerCase().includes("outlets") || columnKey.toLowerCase().includes("no.")) {
-    const num = parseInt(stringValue);
-    return isNaN(num) ? stringValue : num.toString();
-  }
-  
-  return stringValue.charAt(0).toUpperCase() + stringValue.slice(1).toLowerCase();
-};
-
-const getColumnAlignment = (columnKey: string): "center" | "left" | "right" => {
-  return "center";
+  return stringValue;
 };
 
 export default function TableRow({ row, columns, onInfoPress }) {
   const { width } = useWindowDimensions();
   const isTablet = width >= 768 && width < 1024;
-  const isDesktop = width >= 1024;           
-  const isDesktopLarge = width >= 1280;
-
-  const iconSize = isDesktopLarge ? 18 : isTablet ? 16 : 14; // ✅ Decreased sizes
+  const isDesktop = width >= 1024;
 
   return (
     <View style={[styles.row, isTablet && styles.rowTablet]}>
@@ -81,11 +57,10 @@ export default function TableRow({ row, columns, onInfoPress }) {
         onPress={() => onInfoPress(row)}
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       >
-        <IconInfoCircle size={iconSize} color="#2563eb" />
+        <IconInfoCircle size={isTablet ? 16 : 14} color="#2563eb" />
       </Pressable>
 
       {columns.map((col) => {
-        const alignment = getColumnAlignment(col.key);
         const formattedValue = formatCellData(row?.[col.key], col.key);
         
         return (
@@ -93,9 +68,7 @@ export default function TableRow({ row, columns, onInfoPress }) {
             key={col.key}
             style={[
               styles.cell,
-              isTablet && styles.cellTablet,
               isDesktop && styles.cellDesktop,
-              alignment === "center" && styles.centerCell,
             ]}
           >
             <Text
@@ -104,11 +77,9 @@ export default function TableRow({ row, columns, onInfoPress }) {
               style={[
                 styles.text,
                 isTablet && styles.textTablet,
-                isDesktopLarge && styles.textLarge,
-                alignment === "center" && styles.centerText,
-                (col.key.toLowerCase().includes("stat") || col.key.toLowerCase() === "status") && 
+                (col.key.toLowerCase().includes("status")) && 
                 formattedValue.toLowerCase() === "active" && styles.activeText,
-                (col.key.toLowerCase().includes("stat") || col.key.toLowerCase() === "status") && 
+                (col.key.toLowerCase().includes("status")) && 
                 formattedValue.toLowerCase() === "inactive" && styles.inactiveText,
               ]}
             >
@@ -125,16 +96,14 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 4, // ✅ Decreased from 6 to 4
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderColor: "#e5e7eb",
+    borderColor: "#f3f4f6",
     flexShrink: 0,
     backgroundColor: "#ffffff",
-    minHeight: 36, // ✅ Decreased from 44 to 36
   },
   rowTablet: {
-    paddingVertical: 5, // ✅ Decreased from 8 to 5
-    minHeight: 40, // ✅ Decreased from 48 to 40
+    paddingVertical: 10,
   },
   infoButton: {
     width: INFO_WIDTH,
@@ -148,41 +117,24 @@ const styles = StyleSheet.create({
   cell: {
     minWidth: COLUMN_WIDTH,
     flexShrink: 0,
-    paddingHorizontal: 4, // ✅ Decreased from 6 to 4
-    paddingVertical: 2, // ✅ Decreased from 4 to 2
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     justifyContent: "center",
-    borderRightWidth: 1,
-    borderRightColor: "#f3f4f6",
   },
   cellDesktop: {
     flexGrow: 1,
     flexBasis: 0,
     minWidth: COLUMN_WIDTH,
     flexShrink: 0,
-    paddingHorizontal: 4, // ✅ Decreased from 6 to 4
-    paddingVertical: 2, // ✅ Decreased from 4 to 2
-    justifyContent: "center",
-  },
-  cellTablet: {
-    paddingHorizontal: 5, // ✅ Decreased from 8 to 5
-    paddingVertical: 3, // ✅ Decreased from 6 to 3
-  },
-  centerCell: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  centerText: {
-    textAlign: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   text: {
-    fontSize: 11, // ✅ Decreased from 13 to 11
+    fontSize: 13,
     color: "#111827",
   },
   textTablet: {
-    fontSize: 12, // ✅ Decreased from 14 to 12
-  },
-  textLarge: {
-    fontSize: 12,
+    fontSize: 14,
   },
   activeText: {
     color: "#10b981",

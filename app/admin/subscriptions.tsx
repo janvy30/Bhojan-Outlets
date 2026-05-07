@@ -6,6 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  Modal, 
 } from "react-native";
 import { useEffect, useState, useCallback } from "react";
 import { router, useFocusEffect } from "../../src/navigation/router";
@@ -28,6 +29,9 @@ export default function SubscriptionsScreen({ navigation }: any) {
   const [selectedCycle, setSelectedCycle] = useState("monthly");
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
+  const [inUseWarning, setInUseWarning] = useState(false);
+  const [inUsePlanName, setInUsePlanName] = useState("");
+
   // Breakpoints
   const isWeb    = width >= 1024;
   const isTablet = width >= 640 && width < 1024;
@@ -49,6 +53,9 @@ export default function SubscriptionsScreen({ navigation }: any) {
         const allPlans = res.data.data || [];
         setPlans(allPlans);
       }
+      const allPlans = res.data.data || [];
+        console.log("PLANS FROM API:", JSON.stringify(allPlans[0]));  // ← ADD THIS
+        setPlans(allPlans);
     } catch (err: any) {
       console.log("ERROR:", err?.message);
     } finally {
@@ -84,7 +91,14 @@ export default function SubscriptionsScreen({ navigation }: any) {
       await api.put(`/plans/${planId}/soft-delete`);
       setPlans(prev => prev.filter(p => p.plan_id !== planId));
       if (selectedPlanId === planId) setSelectedPlanId(null);
-    } catch (err) {
+      await fetchPlans();
+    } catch (err: any) {
+      if (err?.response?.status === 409 && err?.response?.data?.in_use) {
+        const plan = plans.find(p => p.plan_id === planId);
+        setInUsePlanName(plan?.plan_name || "This plan");
+        setInUseWarning(true);  // ← show popup directly
+        await fetchPlans();
+      }
       console.log("DELETE ERROR:", err);
     }
   };
@@ -96,24 +110,30 @@ export default function SubscriptionsScreen({ navigation }: any) {
      When toggled back to ACTIVE from inactive screen, useFocusEffect
      will re-fetch and bring it back here automatically.
   ========================= */
-  const handleToggle = async (planId: string) => {
-    try {
-      const res = await api.put(`/plans/${planId}/toggle-status`);
-      const newIsActive = Boolean(res.data?.data?.is_active);
+ const handleToggle = async (planId: string) => {
+  try {
+    const res = await api.put(`/plans/${planId}/toggle-status`);
+    const newIsActive = Boolean(res.data?.data?.is_active);
 
-      if (!newIsActive) {
-        setPlans(prev => prev.filter(p => p.plan_id !== planId));
-        if (selectedPlanId === planId) setSelectedPlanId(null);
-      } else {
-        setPlans(prev =>
-          prev.map(p => p.plan_id === planId ? { ...p, is_active: true } : p)
-        );
-      }
-    } catch (err) {
-      console.log("TOGGLE ERROR:", err);
+    if (!newIsActive) {
+      setPlans(prev => prev.filter(p => p.plan_id !== planId));
+      if (selectedPlanId === planId) setSelectedPlanId(null);
+    } else {
+      setPlans(prev =>
+        prev.map(p => p.plan_id === planId ? { ...p, is_active: true } : p)
+      );
     }
-  };
-
+    await fetchPlans(); // ✅ ADD THIS — re-fetch so subscriber_count updates
+  } catch (err: any) {
+    if (err?.response?.status === 409 && err?.response?.data?.in_use) {
+      const plan = plans.find(p => p.plan_id === planId);
+      setInUsePlanName(plan?.plan_name || "This plan");
+      setInUseWarning(true);
+      await fetchPlans(); // ✅ ADD THIS TOO
+    }
+    console.log("TOGGLE ERROR:", err);
+  }
+};
   /* =========================
      FILTERED PLANS
      Only show ACTIVE, non-trial plans on this screen.
@@ -251,7 +271,7 @@ export default function SubscriptionsScreen({ navigation }: any) {
         )}
 
         {filteredPlans
-  .filter((p) => p && p.plan_id)   //       THIS LINE IS CRITICAL
+  .filter((p) => p && p.plan_id)   // 🔥 THIS LINE IS CRITICAL
   .map((plan) => {
 
     let pricing = calculatePlanPrice(plan, selectedCycle);
@@ -288,7 +308,25 @@ export default function SubscriptionsScreen({ navigation }: any) {
     );
   })}
       </ScrollView>
+       <Modal transparent animationType="fade" visible={inUseWarning} onRequestClose={() => setInUseWarning(false)}>
+      <View style={styles.alertOverlay}>
+        <View style={styles.alertBox}>
+          <Text style={styles.alertTitle}>⚠️ Plan In Use</Text>
+          <Text style={styles.alertMessage}>
+            <Text style={{ fontWeight: "700", color: "#0f172a" }}>"{inUsePlanName}"</Text>
+            {" is currently assigned to active clients.\n\nPlease reassign or cancel those subscriptions before making changes to this plan."}
+          </Text>
+          <Pressable
+            style={styles.alertBtnOk}
+            onPress={() => setInUseWarning(false)}
+          >
+            <Text style={styles.alertBtnOkText}>Got it</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
     </View>
+    
   );
 }
 
@@ -512,5 +550,47 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     fontSize: 15,
     fontWeight: "500",
+  },
+  alertOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  alertBox: {
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    padding: 24,
+    width: "100%",
+    maxWidth: 360,
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  alertTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#0f172a",
+    marginBottom: 10,
+  },
+  alertMessage: {
+    fontSize: 14,
+    color: "#475569",
+    lineHeight: 22,
+    marginBottom: 20,
+  },
+  alertBtnOk: {
+    backgroundColor: "#f59e0b",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  alertBtnOkText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

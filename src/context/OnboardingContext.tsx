@@ -1,6 +1,37 @@
 import React, { createContext, useContext, useState } from "react";
+import { COUNTRIES } from "../constants/countries";
 
 const OnboardingContext = createContext<any>(null);
+
+export const isEmail = (v: string) =>
+  /^[^\s@]+@[^\s@]+\.com$/.test(v);
+
+
+export const validatePhone = (phone: string) => {
+
+  if (!phone) return "Required";
+
+  const country = COUNTRIES.find((c) =>
+    phone.startsWith(c.dial)
+  );
+
+  if (!country) return "Invalid country code";
+
+  const number = phone.replace(country.dial, "");
+
+  if (
+    number.length < country.minLength ||
+    number.length > country.maxLength
+  ) {
+    return `Number must be ${country.minLength}${
+      country.minLength !== country.maxLength
+        ? "-" + country.maxLength
+        : ""
+    } digits`;
+  }
+
+  return "";
+};
 
 export const OnboardingProvider = ({ children }: any) => {
   const [form, setForm] = useState({
@@ -200,6 +231,8 @@ export const OnboardingProvider = ({ children }: any) => {
     });
   };
 
+
+
   // ── VALIDATION ────────────────────────────────────────────────────────────────
   // FIX: accepts `mode` so password is only required when creating a new client.
   const validate = (mode: string = "create") => {
@@ -208,12 +241,10 @@ export const OnboardingProvider = ({ children }: any) => {
     const isEmpty = (v: any) => !v || !String(v).trim();
 
     const isEmail = (v: string) =>
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  /^[^\s@]+@[^\s@]+\.com$/i.test(v.trim());
 
-    const isPhone = (v: string) => {
-      const cleaned = (v || "").replace(/\D/g, "");
-      return cleaned.length >= 10 && cleaned.length <= 15;
-    };
+    
+const primaryPhoneError = validatePhone(form.mobile_primary);
 
     const isNumber = (v: string) => /^\d+$/.test(v);
 
@@ -232,17 +263,27 @@ export const OnboardingProvider = ({ children }: any) => {
     if (isEmpty(form.contact_person_name))
       e.contact_person_name = "Required";
 
-    if (!isPhone(form.mobile_primary))
-      e.mobile_primary = "Enter valid 10-digit number";
+   if (primaryPhoneError) {
+  e.mobile_primary = primaryPhoneError;
+}
 
-    if (!isEmail(form.email_primary))
-      e.email_primary = "Invalid email";
+    if (!form.email_primary?.trim()) {
+  e.email_primary = "Email is required";
+} else if (!isEmail(form.email_primary)) {
+  e.email_primary = "Enter valid .com email";
+}
 
-    if (form.mobile_secondary && !isPhone(form.mobile_secondary))
-      e.mobile_secondary = "Invalid phone";
+      if (form.mobile_secondary) {
+        const secError = validatePhone(form.mobile_secondary);
+        if (secError) e.mobile_secondary = secError;
+      }
 
-    if (form.email_secondary && !isEmail(form.email_secondary))
-      e.email_secondary = "Invalid email";
+    if (
+  form.email_secondary &&
+  !isEmail(form.email_secondary)
+) {
+  e.email_secondary = "Enter valid .com email";
+}
 
     // ===== ADDRESS =====
     if (isEmpty(form.address_line1))
@@ -270,11 +311,14 @@ export const OnboardingProvider = ({ children }: any) => {
       e.admin_name = "Name must contain at least one letter";
     }
 
-    if (!isPhone(form.admin_phone))
-      e.admin_phone = "Invalid phone";
+    const adminPhoneError = validatePhone(form.admin_phone);
+    if (adminPhoneError) e.admin_phone = adminPhoneError;
 
-    if (!isEmail(form.admin_email))
-      e.admin_email = "Invalid email";
+   if (!form.admin_email?.trim()) {
+  e.admin_email = "Email is required";
+} else if (!isEmail(form.admin_email)) {
+  e.admin_email = "Enter valid .com email";
+}
 
     if (isEmpty(form.admin_username)) {
       e.admin_username = "Required";
@@ -349,12 +393,10 @@ export const OnboardingProvider = ({ children }: any) => {
       e.login_method = "Required";
 
     // ===== BRANDING =====
-    if (
-      form.support_contact_number &&
-      !isPhone(form.support_contact_number)
-    ) {
-      e.support_contact_number = "Invalid phone";
-    }
+    if (form.support_contact_number) {
+    const supportError = validatePhone(form.support_contact_number);
+    if (supportError) e.support_contact_number = supportError;
+  }
 
     // ===== COMPLIANCE =====
     if (form.agreement_accepted === "Yes" && !form.acceptance_date)

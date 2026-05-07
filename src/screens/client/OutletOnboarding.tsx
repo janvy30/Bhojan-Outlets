@@ -12,7 +12,11 @@ import {
   Modal,
 } from "react-native";
 import api from "../../services/api";
-import { useOutlet } from "../../context/OutletContext"; // ← FIX: for refreshOutlets after save
+import {
+  isEmail,
+  validatePhone,
+} from "../../context/OnboardingContext";
+import { useOutlet } from "../../context/OutletContext"; 
 
 import TextField    from "../../components/TextField";
 import Checkbox from "../../components/Checkbox";
@@ -65,7 +69,7 @@ const emptyForm = () => ({
   // ── Outlet Configuration ─────────────────────────────────────────────────
   number_of_outlets:        "",
   max_outlets_allowed:      "",
-  outlet_type:              "",
+  outlet_type:              [],
   seating_type: [],
   seating_enabled:          "",
   table_management_enabled: "",
@@ -124,21 +128,39 @@ function PopupAlert({
   onDismiss,
 }: PopupState & { onDismiss: () => void }) {
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onDismiss}>
+    <Modal
+      transparent
+      animationType="fade"
+      visible={visible}
+      onRequestClose={onDismiss}
+    >
       <View style={popupStyles.overlay}>
         <View style={popupStyles.card}>
           {icon ? <Text style={popupStyles.icon}>{icon}</Text> : null}
-          <Text style={popupStyles.title}>{title}</Text>
-          <Text style={popupStyles.message}>{message}</Text>
+
+          <Text style={popupStyles.title}>
+            {title}
+          </Text>
+
+          <Text style={popupStyles.message}>
+            {message}
+          </Text>
+
           <View style={popupStyles.btnRow}>
             {buttons.map((btn, i) => (
               <Pressable
                 key={i}
                 style={({ pressed }) => [
                   popupStyles.btn,
-                  btn.style === "destructive" && popupStyles.btnDestructive,
-                  btn.style === "cancel"      && popupStyles.btnCancel,
-                  (!btn.style || btn.style === "default") && popupStyles.btnPrimary,
+                  btn.style === "destructive" &&
+                    popupStyles.btnDestructive,
+
+                  btn.style === "cancel" &&
+                    popupStyles.btnCancel,
+
+                  (!btn.style || btn.style === "default") &&
+                    popupStyles.btnPrimary,
+
                   pressed && popupStyles.btnPressed,
                 ]}
                 onPress={() => {
@@ -149,8 +171,12 @@ function PopupAlert({
                 <Text
                   style={[
                     popupStyles.btnText,
-                    btn.style === "cancel"      && popupStyles.btnTextCancel,
-                    btn.style === "destructive" && popupStyles.btnTextDestructive,
+
+                    btn.style === "cancel" &&
+                      popupStyles.btnTextCancel,
+
+                    btn.style === "destructive" &&
+                      popupStyles.btnTextDestructive,
                   ]}
                 >
                   {btn.text}
@@ -277,9 +303,20 @@ export default function OutletOnboarding({ navigation, route }: any) {
             google_latitude:  d.google_latitude  || "",
             google_longitude: d.google_longitude || "",
 
-            number_of_outlets:        d.number_of_outlets        || "",
-            outlet_type:              d.outlet_type              || "",
-            seating_enabled:          d.seating_enabled          || "",
+           number_of_outlets:
+  d.number_of_outlets?.toString() || "",
+
+max_outlets_allowed:
+  d.max_outlets_allowed?.toString() || "",
+
+outlet_type: Array.isArray(d.outlet_type)
+  ? d.outlet_type
+  : d.outlet_type
+  ? [d.outlet_type]
+  : [],
+
+seating_enabled:
+  d.seating_enabled || "",
             seating_type: d.seating_type || [],
             table_management_enabled: d.table_management_enabled || "",
             number_of_tables:         d.number_of_tables         || "",
@@ -516,17 +553,88 @@ const checkEmailOnBlur = async () => {
     });
   };
 
-  // ── Submit ─────────────────────────────────────────────────────────────────
+   // ── Submit ─────────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
-    if (!validate()) {
-      showPopup({
-        icon: "",
-        title: "Incomplete Form",
-        message: "Please fill all required fields before submitting.",
-        buttons: [{ text: "OK", style: "default" }],
-      });
-      return;
-    }
+
+  // EMAIL VALIDATION
+  if (
+    !form.email_primary ||
+    !isEmail(form.email_primary)
+  ) {
+
+    setDupErrors((prev) => ({
+      ...prev,
+      email_primary: "Please enter a valid email address",
+    }));
+
+    return;
+  }
+
+
+
+// PHONE VALIDATION
+const primaryPhoneError = validatePhone(
+  form.mobile_primary
+);
+
+if (primaryPhoneError) {
+  setErrors((prev) => ({
+    ...prev,
+    mobile_primary: primaryPhoneError,
+  }));
+
+  return;
+}
+
+// SECONDARY PHONE VALIDATION
+if (form.mobile_secondary) {
+
+  const secondaryPhoneError = validatePhone(
+    form.mobile_secondary
+  );
+
+  if (secondaryPhoneError) {
+
+    setErrors((prev) => ({
+      ...prev,
+      mobile_secondary: secondaryPhoneError,
+    }));
+
+    return;
+  }
+}
+
+// SUPPORT PHONE VALIDATION
+if (form.support_contact_number) {
+
+  const supportPhoneError = validatePhone(
+    form.support_contact_number
+  );
+
+  if (supportPhoneError) {
+
+    setErrors((prev) => ({
+      ...prev,
+      support_contact_number: supportPhoneError,
+    }));
+
+    return;
+  }
+}
+
+// REQUIRED FIELD VALIDATION
+if (!validate()) {
+
+  showPopup({
+    icon: "",
+    title: "Incomplete Form",
+    message: "Please fill all required fields before submitting.",
+    buttons: [{ text: "OK", style: "default" }],
+  });
+
+  return;
+}
+
 
     // ── COMBINED DUPLICATE CHECK (all fields checked in parallel) ─────────────
     // Collect which fields changed and need checking
@@ -633,21 +741,15 @@ const payload = {
     ? [form.seating_type]
     : [],
 
-  mobile_primary: form.mobile_primary?.startsWith("+")
-    ? form.mobile_primary
-    : `+91${form.mobile_primary}`,
+  mobile_primary: form.mobile_primary,
 
-  mobile_secondary: form.mobile_secondary
-    ? form.mobile_secondary.startsWith("+")
-      ? form.mobile_secondary
-      : `+91${form.mobile_secondary}`
-    : null,
+  mobile_secondary: form.mobile_secondary || null,
 };
 
   console.log("FINAL PAYLOAD:", payload);
 
   // ================================
-  // UPDATE FLOW
+  // 🔥 UPDATE FLOW
   // ================================
   if (isEdit) {
 
@@ -868,6 +970,7 @@ return (
             <TextField
               label="Legal Business Name"
               value={form.legal_business_name}
+              required
               onChange={(v: string) => updateField("legal_business_name", v)}
               error={errors.legal_business_name}
               editable={!viewOnly}
@@ -882,6 +985,7 @@ return (
             />
             <TextField
               label="Contact Person Name"
+              required
               value={form.contact_person_name}
               onChange={(v: string) => {
                 const clean = v.replace(/[^A-Za-z\s]/g, "");
@@ -922,12 +1026,43 @@ return (
               label="Email ID (Primary)"
               required
               value={form.email_primary}
+              
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+
               onChange={(v: string) => {
-                updateField("email_primary", v);
-                setDupErrors((prev) => ({ ...prev, email_primary: "" }));
+                updateField("email_primary", v.trim());
+
+                setDupErrors((prev) => ({
+                  ...prev,
+                  email_primary: "",
+                }));
               }}
-              onBlur={checkEmailOnBlur}
-              error={errors.email_primary || dupErrors.email_primary}
+
+              onBlur={() => {
+
+                if (
+                  form.email_primary &&
+                  !isEmail(form.email_primary)
+                ) {
+                  setDupErrors((prev) => ({
+                    ...prev,
+                    email_primary: "Please enter a valid email address",
+                  }));
+
+                  return;
+                }
+
+                // 🔥 EXISTING DUPLICATE CHECK
+                checkEmailOnBlur();
+              }}
+
+              error={
+                errors.email_primary ||
+                dupErrors.email_primary
+              }
+
               editable={!viewOnly}
             />
             <PhoneInput
@@ -978,7 +1113,11 @@ return (
             <Dropdown
               label="Outlet Type"
               options={["Dine-in", "Takeaway", "Delivery", "Multi"]}
-              value={form.outlet_type}
+              value={
+  Array.isArray(form.outlet_type)
+    ? form.outlet_type[0] || ""
+    : form.outlet_type || ""
+}
               onChange={(v: string) =>
                 updateField("outlet_type", v === "Multi" ? "All" : v)
               }
