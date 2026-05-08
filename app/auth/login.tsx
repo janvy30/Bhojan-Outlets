@@ -211,24 +211,23 @@ const IconInput = ({
       <View style={iconInputStyles.leftSlot}>{tintedIcon}</View>
 
       {/* ── Text / password input ── */}
-      <TextInput
-        style={iconInputStyles.field}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#c0ccd8"
-        // secureTextEntry is ONLY controlled by our local passwordVisible state.
-        // No other component manages this toggle — that is what prevents duplicates.
-        secureTextEntry={secure && !passwordVisible}
-        keyboardType={keyboardType}
-        returnKeyType={returnKeyType}
-        onSubmitEditing={onSubmitEditing}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textContentType={secure ? "password" : "none"}
-      />
+        <TextInput
+            style={iconInputStyles.field}
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor="#c0ccd8"
+            secureTextEntry={secure && !passwordVisible}
+            keyboardType={keyboardType}
+            returnKeyType={returnKeyType}
+            onSubmitEditing={onSubmitEditing}
+            blurOnSubmit={false}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType={secure ? "password" : "none"}
+          />
 
       {/* ── Right eye-toggle — rendered ONLY for secure fields ── */}
       {secure && (
@@ -486,6 +485,8 @@ export default function LoginScreen({ navigation }: any) {
                 onChangeText={setPassword}
                 placeholder="Enter your password"
                 secure={true}
+                returnKeyType="done"
+                onSubmitEditing={handleLogin}
               />
             </>
           )}

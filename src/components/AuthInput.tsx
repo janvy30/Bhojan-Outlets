@@ -22,6 +22,7 @@ export default function AuthInput({
         placeholderTextColor="#94a3b8"
         secureTextEntry={secure}
         keyboardType={keyboardType}
+        blurOnSubmit={false}
         {...rest} 
       />
     </View>
