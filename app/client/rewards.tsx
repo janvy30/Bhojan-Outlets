@@ -1,5 +1,5 @@
-import UsersScreen from "../../src/screens/client/UsersScreen"
+import RewardsScreen from "../../src/screens/client/RewardsScreen"
 
 export default function Page() {
-  return <UsersScreen />
+  return <RewardsScreen />
 }
