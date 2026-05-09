@@ -4,33 +4,50 @@ import {
   getRewardConfig
 } from "../services/rewards.service"
 import { useAuth } from "./AuthContext"
+import { useOutlet } from "./OutletContext"
 
 const RewardsContext = createContext<any>(null)
 
 export function RewardsProvider({ children }: any) {
 
-  const { user } = useAuth()   // ✅ SINGLE SOURCE OF TRUTH
-
+const { user } = useAuth()   
+const { selectedOutlet } = useOutlet()
   const [config, setConfig] = useState<any>(null)
   const [loading, setLoading] = useState(false)
 
   /* ============================================================
-     🔥 GET CLIENT ID FROM AUTH
+      GET CLIENT ID FROM AUTH
   ============================================================ */
-  const getClientId = () => {
-    const id = user?.client_id
+const getClientId = () => {
 
-    console.log("🔥 CLIENT_ID FROM AUTH:", id)
+  // FIRST PRIORITY → selected outlet
+  const outletClientId = selectedOutlet?.client_id
 
-    if (!id) {
-      throw new Error("Client ID missing from AuthContext")
-    }
+  console.log(
+    " CLIENT_ID FROM OUTLET:",
+    outletClientId
+  )
 
-    return id
+  if (outletClientId) {
+    return outletClientId
   }
 
+  // FALLBACK → auth user
+  const authClientId = user?.client_id
+
+  console.log(
+    " FALLBACK CLIENT_ID FROM AUTH:",
+    authClientId
+  )
+
+  if (!authClientId) {
+    throw new Error("Client ID missing")
+  }
+
+  return authClientId
+}
   /* ============================================================
-     🔥 LOAD CONFIG FROM DB
+      LOAD CONFIG FROM DB
   ============================================================ */
   const loadConfig = async () => {
     try {

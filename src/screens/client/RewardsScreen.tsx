@@ -5,17 +5,30 @@ import RewardsConfigCard from "../../components/client/rewards/RewardsConfigCard
 import RewardsStats from "../../components/client/rewards/RewardsStats"
 import { useRewards } from "../../context/RewardsContext"
 import { useBreakpoint } from "../../hooks/usebreakpoint"
+import { useOutlet } from "../../context/OutletContext"
 
 
 export default function RewardsScreen() {
 
   const { loadConfig, loading } = useRewards()
+  const { selectedOutlet } = useOutlet()
   const { isSmallPhone, isMobile, isPhone, isTablet, spacing } = useBreakpoint()
 
   //  LOAD DATA WHEN SCREEN OPENS
-  useEffect(() => {
-    loadConfig("CLIENT_ID_HERE")
-  }, [])
+useEffect(() => {
+
+  if (!selectedOutlet?.client_id) {
+    return
+  }
+
+  console.log(
+    "RewardsScreen refetch →",
+    selectedOutlet.client_id
+  )
+
+  loadConfig(selectedOutlet.client_id)
+
+}, [selectedOutlet])
 
   const padH    = isSmallPhone ? 14 : isMobile ? 16 : isTablet ? 20 : 24
   const padT    = isSmallPhone ? 12 : 16
