@@ -20,7 +20,7 @@ export default function UserRoleSetupBlock({ mode }: any) {
           onChange={(v: string) =>
             updateField(
               "admin_username",
-              v.replace(/[^a-zA-Z ]/g, "").slice(0, 50)
+           v.replace(/[^a-zA-Z ]/g, "").slice(0, 25)
             )
           }
           error={errors.admin_username}

@@ -18,7 +18,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.restaurant_brand_name}
         onChange={(v: string) =>
-          updateField("restaurant_brand_name", v)
+          updateField("restaurant_brand_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
         }
         error={errors.restaurant_brand_name}
         editable={mode !== "view"}
@@ -29,8 +29,8 @@ export default function BasicDetailsBlock({ mode }: any) {
         label="Legal Business Name"
         required
         value={form.legal_business_name}
-        onChange={(v: string) =>
-          updateField("legal_business_name", v)
+       onChange={(v: string) =>
+          updateField("legal_business_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
         }
         error={errors.legal_business_name}
         editable={mode !== "view"}
@@ -61,7 +61,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.contact_person_name}
         onChange={(v: string) => {
-          const clean = v.replace(/[^A-Za-z\s]/g, "");
+         const clean = v.replace(/[^A-Za-z\s]/g, "").slice(0, 50);
 
           updateField("contact_person_name", clean);
 
@@ -78,8 +78,8 @@ export default function BasicDetailsBlock({ mode }: any) {
       <TextField
         label="Contact Person Role"
         value={form.contact_person_role}
-        onChange={(v: string) =>
-          updateField("contact_person_role", v)
+       onChange={(v: string) =>
+          updateField("contact_person_role", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
         }
         error={errors.contact_person_role}
         editable={mode !== "view"}
@@ -106,11 +106,12 @@ export default function BasicDetailsBlock({ mode }: any) {
         label="Email ID (Primary)"
         required
         value={form.email_primary}
-        onChange={(v: string) => {
-          updateField("email_primary", v);
+       onChange={(v: string) => {
+          const clean = v.slice(0, 25);
+          updateField("email_primary", clean);
 
           if (!form.admin_email_manual) {
-            updateField("admin_email", v);
+            updateField("admin_email", clean);
           }
         }}
         error={errors.email_primary}
@@ -132,8 +133,8 @@ export default function BasicDetailsBlock({ mode }: any) {
       <TextField
         label="Secondary Email"
         value={form.email_secondary}
-        onChange={(v: string) =>
-          updateField("email_secondary", v)
+       onChange={(v: string) =>
+          updateField("email_secondary", v.slice(0, 25))
         }
         error={errors.email_secondary}
         editable={mode !== "view"}

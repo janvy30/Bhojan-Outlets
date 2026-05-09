@@ -28,7 +28,7 @@ export default function FutureEnhancementsBlock({ mode }: any) {
           label="Region / Cluster"
           value={form.region_cluster}
           onChange={(v: string) =>
-            updateField("region_cluster", v.slice(0, 50))
+            updateField("region_cluster", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
           }
           error={errors.region_cluster}
         />
@@ -37,7 +37,7 @@ export default function FutureEnhancementsBlock({ mode }: any) {
           label="Sales Representative"
           value={form.sales_representative}
           onChange={(v: string) =>
-            updateField("sales_representative", v.slice(0, 50))
+            updateField("sales_representative", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
           }
           error={errors.sales_representative}
         />
@@ -46,7 +46,7 @@ export default function FutureEnhancementsBlock({ mode }: any) {
           label="Referral Source"
           value={form.referral_source}
           onChange={(v: string) =>
-            updateField("referral_source", v.slice(0, 50))
+            updateField("referral_source", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
           }
           error={errors.referral_source}
         />

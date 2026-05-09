@@ -26,7 +26,7 @@ export default function AdminBlock({ mode }: any) {
         required
         value={form.admin_name}
         onChange={(v: string) => {
-          const filtered = v.replace(/[^a-zA-Z0-9 ]/g, "");
+          const filtered = v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50);
           updateField("admin_name", filtered);
 
           if (!form.admin_name_manual) {
@@ -69,7 +69,8 @@ export default function AdminBlock({ mode }: any) {
         required
         value={form.admin_email}
         onChange={(v: string) => {
-          updateField("admin_email", v);
+          const clean = v.slice(0, 25);
+          updateField("admin_email", clean);
 
           if (!form.admin_email_manual) {
             updateField("admin_email_manual", true);
@@ -84,8 +85,8 @@ export default function AdminBlock({ mode }: any) {
         label="Username"
         required
         value={form.admin_username}
-        onChange={(v: string) => {
-          const filtered = v.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+       onChange={(v: string) => {
+          const filtered = v.replace(/[^a-zA-Z0-9]/g, "").toLowerCase().slice(0, 25);
           updateField("admin_username", filtered);
         }}
 
