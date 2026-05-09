@@ -17,6 +17,7 @@ import DateField from "../../inputs/DateField"
 import api from "../../../services/api"
 import { useBreakpoint } from "../../../hooks/usebreakpoint"
 
+
 // Shared inline style for web <select> — no border, no focus ring
 const webSelectBase: any = {
   width: "100%",
@@ -32,7 +33,36 @@ const webSelectBase: any = {
   appearance: "auto",
 }
 
-const hasLetter = (value: string) => /[A-Za-z]/.test(value)
+const isValidEmail = (email: string) => {
+  const value = email.trim()
+
+  return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.com$/i.test(
+    value
+  )
+}
+
+const isValidName = (value: string) =>
+  /^(?=.*[A-Za-z])[A-Za-z0-9 ]{2,50}$/.test(
+    value.trim()
+  )
+
+const isValidUsername = (value: string) =>
+  /^(?=.*[A-Za-z])[A-Za-z0-9_ ]{3,25}$/.test(
+    value.trim()
+  )
+
+const validatePhoneByCountry = (
+  phone: string,
+  country: any
+) => {
+  if (!phone || !country) return false
+
+const digits = phone
+  .replace(country.dial, "")
+  .replace(/\s/g, "")
+
+  return digits.length === country.maxLength
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper — format a stored ISO date for display (date only "DD/MM/YYYY")
@@ -45,10 +75,7 @@ const formatStoredDate = (iso: string | null | undefined): string => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper — convert ISO/datetime to YYYY-MM-DD for DateField value
 // ─────────────────────────────────────────────────────────────────────────────
-const toDateString = (iso: string | null | undefined): string => {
-  if (!iso) return ""
-  return iso.split("T")[0]
-}
+
 
 const getTodayDate = () => {
   const today = new Date()
@@ -77,27 +104,46 @@ export default function EditUserModal({
   const { isSmallPhone, isMobile, isPhone } = useBreakpoint()
   const [form, setForm] = useState<any>({})
   const [fieldErrors, setFieldErrors] = useState<any>({
-    name: "",
-    username: "",
-  })
-
+  name: "",
+  username: "",
+  email: "",
+})
+const [selectedCountry, setSelectedCountry] = useState<any>(null)
   const validateField = (key: string, value: string) => {
-    let error = ""
+  let error = ""
 
-    if (!value.trim()) {
-      error = "This field is required"
-    } else if ((key === "name" || key === "username") && !hasLetter(value)) {
-      error =
-        key === "name"
-          ? "Name must contain at least one letter"
-          : "Username must contain at least one letter"
-    }
-
-    setFieldErrors((prev: any) => ({
-      ...prev,
-      [key]: error,
-    }))
+  if (!value.trim()) {
+    error = "This field is required"
   }
+
+  else if (
+    key === "name" &&
+    !isValidName(value)
+  ) {
+    error =
+      "Name must contain letters and be valid"
+  }
+
+  else if (
+    key === "username" &&
+    !isValidUsername(value)
+  ) {
+    error =
+      "Username must contain letters and be valid"
+  }
+
+  else if (
+    key === "email" &&
+    !isValidEmail(value)
+  ) {
+    error = "Enter valid email address"
+  }
+
+  setFieldErrors((prev: any) => ({
+    ...prev,
+    [key]: error,
+  }))
+}
 
   const [roles, setRoles] = useState<any[]>([])
 
@@ -108,6 +154,14 @@ export default function EditUserModal({
   })
 
   const timeoutRef = useRef<any>(null)
+
+  useEffect(() => {
+  return () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+    }
+  }
+}, [])
 
   const showToast = (message: string, type = "success") => {
     setToast({ visible: true, message, type })
@@ -146,40 +200,54 @@ export default function EditUserModal({
 }, [])
 
   // ── Populate form when user changes ──────────────────────────────────────
-  useEffect(() => {
-    if (user) {
-      setForm({
-        name:             user.name             || "",
-        email:            user.email            || "",
-        phone:            user.phone            || "",
-        username:         user.username         || "",
-        role_id:          user.role_id          || "",
-        // Guest fields (read from existing user)
-        is_guest:         user.is_guest         || false,
-        guest_role_label: user.guest_role_label || "",
-        guest_start_at:   user.guest_start_at   || null,
-        guest_end_at:     user.guest_end_at     || null,
-      })
-      // Reset the "update expiry" form whenever user changes
-      setUpdateExpiry(false)
-      setNewValidFrom(getTodayDate())
-      setNewValidTo(getTodayDate())
-    }
-  }, [user])
+ useEffect(() => {
 
-  if (!user) return null
+  if (user) {
 
-  const updateField = (key: string, value: any) => {
-    setForm((prev: any) => ({ ...prev, [key]: value }))
+    // Reset selected country every time modal/user changes
+   
+
+    setForm({
+      name:             user.name             || "",
+      email:            user.email            || "",
+      phone:            user.phone            || "",
+      username:         user.username         || "",
+      role_id:          user.role_id          || "",
+
+      // Guest fields
+      is_guest:         user.is_guest         || false,
+      guest_role_label: user.guest_role_label || "",
+      guest_start_at:   user.guest_start_at   || null,
+      guest_end_at:     user.guest_end_at     || null,
+    })
+
+    // Reset expiry section
+    setUpdateExpiry(false)
+    setNewValidFrom(getTodayDate())
+    setNewValidTo(getTodayDate())
   }
 
-  const isGuestUser = form.is_guest === true
+}, [user])
 
-  const hasGuestHistory =
-  !!form.guest_start_at && !!form.guest_end_at
+if (!user) return null
 
-  // ✅ Ensure current role is always visible even if not in plan
-const safeRoles = roles.some(r => r.role_id === form.role_id)
+const updateField = (key: string, value: any) => {
+  setForm((prev: any) => ({
+    ...prev,
+    [key]: value
+  }))
+}
+
+const isGuestUser = form.is_guest === true
+
+const hasGuestHistory =
+  !!form.guest_start_at &&
+  !!form.guest_end_at
+
+// Ensure current role always visible
+const safeRoles = roles.some(
+  (r) => r.role_id === form.role_id
+)
   ? roles
   : [
       ...roles,
@@ -189,61 +257,106 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
       }
     ]
 
-  const handleSave = () => {
+const handleSave = async () => {
 
-    // Required checks
-    if (!form.name?.trim()) {
-      showToast("Name is required", "error")
+  // Name validation
+  if (!form.name?.trim()) {
+    showToast("Name is required", "error")
+    return
+  }
+
+  if (!isValidName(form.name)) {
+    showToast(
+      "Name must contain letters and be valid",
+      "error"
+    )
+    return
+  }
+
+  // Role validation
+  if (!form.role_id) {
+    showToast("Please select a role", "error")
+    return
+  }
+
+  // Email validation
+  if (!form.email?.trim()) {
+    showToast("Email is required", "error")
+    return
+  }
+
+  if (!isValidEmail(form.email.trim())) {
+    showToast(
+      "Enter valid email address",
+      "error"
+    )
+    return
+  }
+
+  // Phone validation
+  if (!selectedCountry) {
+    showToast("Please select a country code", "error")
+    return
+  }
+
+  if (
+    !validatePhoneByCountry(
+      form.phone,
+      selectedCountry
+    )
+  ) {
+    showToast(
+      `Phone number must contain exactly ${selectedCountry.maxLength} digits`,
+      "error"
+    )
+    return
+  }
+
+  // Username validation
+  if (!form.username?.trim()) {
+    showToast("Username is required", "error")
+    return
+  }
+
+  if (!isValidUsername(form.username)) {
+    showToast(
+      "Username must contain letters and be valid",
+      "error"
+    )
+    return
+  }
+
+  // Guest validity validation
+  if (isGuestUser && updateExpiry) {
+
+    if (!newValidFrom) {
+      showToast("Please select a Valid From date", "error")
       return
     }
 
-    if (!form.role_id) {
-      showToast("Please select a role", "error")
+    if (!newValidTo) {
+      showToast("Please select a Valid To date", "error")
       return
     }
 
-    if (!form.email?.trim()) {
-      showToast("Email is required", "error")
+    if (
+      new Date(newValidTo) <
+      new Date(newValidFrom)
+    ) {
+      showToast(
+  "Valid To date must be after Valid From date",
+  "error"
+)
       return
     }
+  }
 
-    if (!form.username?.trim()) {
-      showToast("Username is required", "error")
-      return
-    }
-
-    // Alpha rule (CRITICAL)
-    if (!hasLetter(form.name)) {
-      showToast("Name must contain at least one letter", "error")
-      return
-    }
-
-    if (!hasLetter(form.username)) {
-      showToast("Username must contain at least one letter", "error")
-      return
-    }
-
-    // Guest validity checks
-    if (isGuestUser && updateExpiry) {
-      if (!newValidFrom) {
-        alert("Please select a Valid From date")
-        return
-      }
-      if (!newValidTo) {
-        alert("Please select a Valid To date")
-        return
-      }
-      if (new Date(newValidTo) < new Date(newValidFrom)) {
-        alert("Valid To date must be after Valid From date")
-        return
-      }
-    }
 
     const payload: any = {
       name:     form.name.trim(),
-      email:    form.email.trim(),
+email: form.email.trim().toLowerCase(),
       phone:    form.phone,
-      username: form.username.trim(),
+      username: form.username.trim().toLowerCase(),
       role_id:  Number(form.role_id),
     }
 
@@ -274,7 +387,65 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
       }
     }
 
-    onSave(payload)
+   try {
+
+  await onSave(payload)
+
+  showToast(
+    "User updated successfully",
+    "success"
+  )
+
+  setTimeout(() => {
+    onClose()
+  }, 1200)
+
+} catch (error: any) {
+
+  const message =
+    error?.response?.data?.message ||
+    error?.message ||
+    ""
+
+  // Username duplicate
+  if (
+    message.toLowerCase().includes("username")
+  ) {
+    showToast(
+      "Username already taken",
+      "error"
+    )
+    return
+  }
+
+  // Email duplicate
+  if (
+    message.toLowerCase().includes("email")
+  ) {
+    showToast(
+      "Email already taken",
+      "error"
+    )
+    return
+  }
+
+  // Phone duplicate
+  if (
+    message.toLowerCase().includes("phone")
+  ) {
+    showToast(
+      "Phone number already taken",
+      "error"
+    )
+    return
+  }
+
+  // Fallback
+  showToast(
+    message || "Failed to update user",
+    "error"
+  )
+}
   }
 
   // ── Responsive tokens ────────────────────────────────────────────────────
@@ -401,7 +572,11 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
               placeholderTextColor="#9CA3AF"
 
               onChangeText={(v) => {
-                const filtered = v.replace(/[^a-zA-Z0-9 ]/g, "")
+                const filtered = v
+  .replace(/[^a-zA-Z0-9 ]/g, "")
+  .replace(/\s+/g, " ")
+  .replace(/^ /, "")
+.replace(/ $/, "")
                 updateField("name", filtered)
 
                 if (fieldErrors.name) {
@@ -452,7 +627,6 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
 
                       updateField("role_id", v)
 
-                      // 👇 IMPORTANT: update is_guest dynamically
                       updateField(
                         "is_guest",
                         selectedRole?.role_name?.toLowerCase() === "guest"
@@ -475,26 +649,82 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
             </View>
 
             {/* ── Phone ── */}
-            <View style={{ marginBottom: 14 }}>
-              <PhoneInput
-                label="Phone Number *"
-                value={form.phone}
-                onChange={(val: string) => updateField("phone", val)}
-                required
-              />
-            </View>
+           <View style={{ marginBottom: 14 }}>
+  <PhoneInput
+    label="Phone Number *"
+    value={form.phone}
+    onChange={(value: string, country: any) => {
+      updateField("phone", value)
+      setSelectedCountry(country)
+    }}
+    required
+  error={
+  selectedCountry &&
+  form.phone &&
+  form.phone.startsWith(selectedCountry.dial) &&
+  form.phone.replace(selectedCountry.dial, "").replace(/\s/g, "").length > 0 &&
+  form.phone.replace(selectedCountry.dial, "").replace(/\s/g, "").length !==
+    selectedCountry.maxLength
+      ? `Enter exactly ${selectedCountry.maxLength} digits`
+      : ""
+}
+  />
+
+  <Text style={styles.helperText}>
+    Phone number must contain exactly{" "}
+    {selectedCountry?.maxLength ?? "—"} digits
+  </Text>
+</View>
 
             {/* ── Email ── */}
-            <Text style={[styles.label, { fontSize: labelSize }]}>Email *</Text>
-            <TextInput
-              style={[styles.input, { height: inputH, paddingHorizontal: inputPadH, fontSize: labelSize, marginBottom: 14 }]}
-              value={form.email}
-              onChangeText={(v) => updateField("email", v)}
-              placeholder="user@company.com"
-              placeholderTextColor="#9CA3AF"
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
+           <Text style={[styles.label, { fontSize: labelSize }]}>
+  Email *
+</Text>
+
+<TextInput
+  style={[
+    styles.input,
+    fieldErrors.email
+      ? { borderColor: "#DC2626" }
+      : null,
+    {
+      height: inputH,
+      paddingHorizontal: inputPadH,
+      fontSize: labelSize,
+      marginBottom: 14
+    }
+  ]}
+  value={form.email}
+  onChangeText={(v) => {
+    updateField(
+  "email",
+  v.toLowerCase().replace(/\s/g, "")
+)
+
+    if (fieldErrors.email) {
+      setFieldErrors((prev: any) => ({
+        ...prev,
+        email: "",
+      }))
+    }
+  }}
+  onBlur={() => validateField("email", form.email)}
+  placeholder="user@company.com"
+  placeholderTextColor="#9CA3AF"
+  keyboardType="email-address"
+  autoCapitalize="none"
+/>
+
+{fieldErrors.email ? (
+  <Text
+    style={[
+      styles.label,
+      { color: "#DC2626", marginBottom: 10 }
+    ]}
+  >
+    {fieldErrors.email}
+  </Text>
+) : null}
 
             {/* ── Username (editable) ── */}
             <Text style={[styles.label, { fontSize: labelSize }]}>Username *</Text>
@@ -514,7 +744,12 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
               autoCapitalize="none"
 
               onChangeText={(v) => {
-                const filtered = v.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()
+                const filtered = v
+  .replace(/[^a-zA-Z0-9_ ]/g, "")
+  .replace(/\s+/g, " ")
+.replace(/^ /, "")
+.replace(/ $/, "")
+.toLowerCase()
                 updateField("username", filtered)
 
                 if (fieldErrors.username) {
@@ -599,6 +834,27 @@ const safeRoles = roles.some(r => r.role_id === form.role_id)
             </View>
           </ScrollView>
         </View>
+
+        {/* ── Alert pill — floats BELOW the modal card (matches AddUserModal) ── */}
+        {toast.visible && (
+          <View
+            style={[
+              styles.alertPill,
+              toast.type === "success" ? styles.alertSuccess : styles.alertError,
+            ]}
+          >
+            <Text style={styles.alertIcon}>
+              {toast.type === "success" ? "✓" : "⚠"}
+            </Text>
+            <Text
+              style={[styles.alertText, { fontSize: isSmallPhone ? 12 : 13 }]}
+              numberOfLines={2}
+            >
+              {toast.message}
+            </Text>
+          </View>
+        )}
+
       </View>
     </Modal>
   )
@@ -653,6 +909,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
+
+  helperText: {
+  fontSize: 11,
+  color: "#6B7280",
+  marginTop: 6,
+  marginBottom: 10,
+  lineHeight: 16,
+},
   picker: { width: "100%", color: "#111827" },
   actions: {
     flexDirection: "row",
@@ -756,5 +1020,40 @@ const styles = StyleSheet.create({
 
   field: {
     flex: 1,
+  },
+
+  rowColumn: {
+    flexDirection: "column",
+    gap: 14,
+  },
+
+  // ── Alert pill — matches AddUserModal exactly ─────────────────────────────
+  alertPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    alignSelf: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 24,
+    marginTop: 10,
+    maxWidth: 480,
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 8,
+  },
+  alertSuccess: { backgroundColor: "#16A34A" },
+  alertError:   { backgroundColor: "#DC2626" },
+  alertIcon: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  alertText: {
+    color: "#fff",
+    fontWeight: "600",
+    flexShrink: 1,
   },
 })

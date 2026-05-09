@@ -63,26 +63,9 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
   const toggle = (key: string) => {
     if (openFilter === key) {
       setOpenFilter(null);
-      setTempFilterValue("");
     } else {
       setOpenFilter(key);
       setTempFilterValue(filters[key] || "");
-    }
-  };
-
-  const handleApply = () => {
-    if (openFilter) {
-      onFilterChange(openFilter, tempFilterValue);
-      setOpenFilter(null);
-      setTempFilterValue("");
-    }
-  };
-
-  const handleClear = () => {
-    if (openFilter) {
-      setTempFilterValue("");
-      onFilterChange(openFilter, "");
-      setOpenFilter(null);
     }
   };
 
@@ -147,22 +130,16 @@ export default function TableHeader({ columns, filters, onFilterChange }: Props)
           <TextInput
             autoFocus
             value={tempFilterValue}
-            onChangeText={setTempFilterValue}
+            onChangeText={(text) => {
+              setTempFilterValue(text);
+              onFilterChange(openFilter, text);
+            }}
             placeholder={`Filter...`}
             placeholderTextColor="#9ca3af"
             style={[styles.input, isTablet && styles.inputTablet]}
             underlineColorAndroid="transparent"
             selectionColor="#2563eb"
-            onSubmitEditing={handleApply}
           />
-          <View style={styles.buttonContainer}>
-            <Pressable onPress={handleClear} style={[styles.button, styles.clearButton]}>
-              <Text style={styles.clearButtonText}>Clear</Text>
-            </Pressable>
-            <Pressable onPress={handleApply} style={[styles.button, styles.applyButton]}>
-              <Text style={styles.applyButtonText}>Apply</Text>
-            </Pressable>
-          </View>
         </View>
       )}
     </View>
@@ -252,32 +229,5 @@ const styles = StyleSheet.create({
   },
   inputTablet: {
     fontSize: 14,
-  },
-  buttonContainer: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  button: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  clearButton: {
-    backgroundColor: "#f3f4f6",
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-  },
-  clearButtonText: {
-    fontSize: 11,
-    color: "#6b7280",
-    fontWeight: "500",
-  },
-  applyButton: {
-    backgroundColor: "#2563eb",
-  },
-  applyButtonText: {
-    fontSize: 11,
-    color: "#ffffff",
-    fontWeight: "500",
   },
 });

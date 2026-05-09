@@ -82,6 +82,37 @@ function OnboardingScreen({ navigation, route }: any) {
 
   const [activeSection, setActiveSection] = useState(0);
 
+  // ── Custom Alert State ────────────────────────────────────────────────────
+  const [alertVisible, setAlertVisible] = useState(false);
+  const [alertType, setAlertType] = useState<"success" | "error" | "warning">("success");
+  const [alertTitle, setAlertTitle] = useState("");
+  const [alertMessage, setAlertMessage] = useState("");
+  const [alertOnConfirm, setAlertOnConfirm] = useState<(() => void) | undefined>(undefined);
+  const [alertConfirmLabel, setAlertConfirmLabel] = useState("OK");
+
+  const showAlert = (
+    type: "success" | "error" | "warning",
+    title: string,
+    message: string,
+    onConfirm?: () => void,
+    confirmLabel = "OK"
+  ) => {
+    setAlertType(type);
+    setAlertTitle(title);
+    setAlertMessage(message);
+    setAlertOnConfirm(() => onConfirm);
+    setAlertConfirmLabel(confirmLabel);
+    setAlertVisible(true);
+  };
+
+  const hideAlert = () => {
+    setAlertVisible(false);
+    if (alertOnConfirm) {
+      alertOnConfirm();
+      setAlertOnConfirm(undefined);
+    }
+  };
+
   // Breakpoints
   const isSmallPhone = width < 360;
   const isMobile = width < 768;
@@ -357,10 +388,9 @@ function OnboardingScreen({ navigation, route }: any) {
         const saved = await saveDraft(DRAFT_KEYS.ADD_NEW_CLIENT, formWithName);
       }
 
-      alert(`Draft "${nameToUse || "Untitled"}" saved!`);
       navigation.navigate("SavedDrafts");
     } catch (err) {
-      alert("Error saving draft: " + err);
+      showAlert("error", "Save Failed", "There was an error saving your draft. Please try again.");
     } finally {
       setIsSaving(false);
       setDraftName("");
@@ -459,7 +489,7 @@ function OnboardingScreen({ navigation, route }: any) {
       };
 
       if (!payload.plan_id || payload.plan_id.includes("REPLACE")) {
-        alert("Invalid subscription plan selected");
+        showAlert("warning", "Invalid Plan", "Please select a valid subscription plan before submitting.");
         return;
       }
 
@@ -470,10 +500,18 @@ function OnboardingScreen({ navigation, route }: any) {
         await deleteDraft(DRAFT_KEYS.ADD_NEW_CLIENT, draftId as string);
       }
 
-      alert(mode === "edit" ? "Client Updated Successfully!" : "Client Onboarded Successfully!");
-      navigation.replace("AdminDashboard", { refresh: true });
+      showAlert(
+        "success",
+        mode === "edit" ? "Client Updated!" : "Client Onboarded!",
+        mode === "edit"
+          ? "The client details have been updated successfully."
+          : "The new client has been onboarded successfully.",
+        () => navigation.replace("AdminDashboard", { refresh: true }),
+        "Go to Dashboard"
+      );
+      return;
     } catch (error: any) {
-      alert("Failed to onboard client");
+      showAlert("error", "Submission Failed", "Failed to onboard client. Please check your details and try again.");
     } finally {
       isSubmitting.current = false;
     }
@@ -485,10 +523,9 @@ function OnboardingScreen({ navigation, route }: any) {
     try {
       await deleteClient(clientId as string);
       setDeleteModalVisible(false);
-      alert("Client deleted successfully");
       navigation.replace("AdminDashboard");
     } catch (err: any) {
-      alert(err?.message || "Failed to delete client");
+      showAlert("error", "Delete Failed", err?.message || "Failed to delete client. Please try again.");
     } finally {
       setIsDeleting(false);
     }
@@ -737,6 +774,64 @@ function OnboardingScreen({ navigation, route }: any) {
                 </Text>
               </Pressable>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── CUSTOM ALERT MODAL (replaces all browser alert() popups) ── */}
+      <Modal
+        visible={alertVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={hideAlert}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[
+            styles.modalCard,
+            styles.alertCard,
+            { width: modalCardWidth },
+            alertType === "success" && styles.alertCardSuccess,
+            alertType === "error"   && styles.alertCardError,
+            alertType === "warning" && styles.alertCardWarning,
+          ]}>
+            {/* Icon circle */}
+            <View style={[
+              styles.alertIconCircle,
+              alertType === "success" && styles.alertIconCircleSuccess,
+              alertType === "error"   && styles.alertIconCircleError,
+              alertType === "warning" && styles.alertIconCircleWarning,
+            ]}>
+              <Text style={styles.alertIconText}>
+                {alertType === "success" ? "✓" : alertType === "error" ? "✕" : "!"}
+              </Text>
+            </View>
+
+            {/* Title */}
+            <Text style={[
+              styles.alertTitle,
+              alertType === "success" && { color: "#15803d" },
+              alertType === "error"   && { color: "#b91c1c" },
+              alertType === "warning" && { color: "#b45309" },
+            ]}>
+              {alertTitle}
+            </Text>
+
+            {/* Message */}
+            <Text style={styles.alertMessage}>{alertMessage}</Text>
+
+            {/* Button */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.alertBtn,
+                alertType === "success" && styles.alertBtnSuccess,
+                alertType === "error"   && styles.alertBtnError,
+                alertType === "warning" && styles.alertBtnWarning,
+                pressed && { opacity: 0.85 },
+              ]}
+              onPress={hideAlert}
+            >
+              <Text style={styles.alertBtnText}>{alertConfirmLabel}</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -1105,5 +1200,62 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
     elevation: 2,
+  },
+
+  // ── Custom Alert Modal ────────────────────────────────────────────────────────
+  alertCard: {
+    alignItems: "center",
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+    borderTopWidth: 4,
+  },
+  alertCardSuccess: { borderTopColor: "#16a34a" },
+  alertCardError:   { borderTopColor: "#dc2626" },
+  alertCardWarning: { borderTopColor: "#d97706" },
+
+  alertIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  alertIconCircleSuccess: { backgroundColor: "#dcfce7" },
+  alertIconCircleError:   { backgroundColor: "#fee2e2" },
+  alertIconCircleWarning: { backgroundColor: "#fef3c7" },
+
+  alertIconText: {
+    fontSize: 28,
+    fontWeight: "700",
+  },
+  alertTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  alertMessage: {
+    fontSize: 13,
+    color: "#6b7280",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 24,
+    paddingHorizontal: 4,
+  },
+  alertBtn: {
+    paddingVertical: 11,
+    paddingHorizontal: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    minWidth: 130,
+  },
+  alertBtnSuccess: { backgroundColor: "#16a34a" },
+  alertBtnError:   { backgroundColor: "#dc2626" },
+  alertBtnWarning: { backgroundColor: "#d97706" },
+  alertBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#fff",
   },
 });

@@ -18,6 +18,7 @@ import { useAuth } from "../../../context/AuthContext"
 import PhoneInput from "../../PhoneInput"
 import api from "../../../services/api"
 import { useBreakpoint } from "../../../hooks/usebreakpoint"
+import { DuplicateFieldError } from "../../../services/user.service"
 
 // ── Inject global CSS once — removes focus ring from every <select> on web
 if (Platform.OS === "web" && typeof document !== "undefined") {
@@ -80,7 +81,35 @@ const webSelectBase: any = {
   appearance: "auto",
 }
 
-const hasLetter = (value: string) => /[A-Za-z]/.test(value)
+const isValidEmail = (email: string) => {
+  const value = email.trim()
+
+  return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.com$/i.test(
+    value
+  )
+}
+
+const isValidName = (value: string) =>
+  /^(?=.*[A-Za-z])[A-Za-z0-9 ]{2,50}$/.test(
+    value.trim()
+  )
+
+const isValidUsername = (value: string) =>
+  /^(?=.*[A-Za-z])[A-Za-z0-9_ ]{3,25}$/.test(
+    value.trim()
+  )
+
+const validatePhoneByCountry = (
+  phone: string,
+  country: any
+) => {
+  if (!phone || !country) return false
+
+  const digits = phone.replace(country.dial, "")
+
+  return digits.length === country.maxLength
+}
+
 
 export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
@@ -106,35 +135,58 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
   /* ── Form State ─────────────────────────────────────────────────────────── */
   const [form, setForm] = useState(getInitialForm)
   const [fieldErrors, setFieldErrors] = useState<any>({
+    
     name: "",
     username: "",
+    email: "",
   })
-
+const [selectedCountry, setSelectedCountry] = useState<any>({
+  dial: "+91",
+  minLength: 10,
+  maxLength: 10,
+})
   // MUST BE INSIDE COMPONENT
   const validateField = (key: string, value: string) => {
-    let error = ""
+  let error = ""
 
-    if (!value.trim()) {
-      error = "This field is required"
-    } else if ((key === "name" || key === "username") && !hasLetter(value)) {
-      error =
-        key === "name"
-          ? "Name must contain at least one letter"
-          : "Username must contain at least one letter"
-    }
-
-    setFieldErrors((prev: any) => ({
-      ...prev,
-      [key]: error,
-    }))
+  if (!value.trim()) {
+    error = "This field is required"
   }
 
+  else if (
+    key === "name" &&
+    !isValidName(value)
+  ) {
+    error =
+      "Name must contain letters and be valid"
+  }
+
+  else if (
+    key === "username" &&
+    !isValidUsername(value)
+  ) {
+    error =
+      "Username must contain letters and be valid"
+  }
+
+  setFieldErrors((prev: any) => ({
+    ...prev,
+    [key]: error,
+  }))
+}
+
   // Reset ALL fields every time modal opens
-  useEffect(() => {
-    if (visible) {
-      setForm(getInitialForm())
-    }
-  }, [visible])
+ useEffect(() => {
+  if (visible) {
+    setForm(getInitialForm())
+
+    setSelectedCountry({
+      dial: "+91",
+      minLength: 10,
+      maxLength: 10,
+    })
+  }
+}, [visible])
 
   const updateField = (key: string, value: any) => {
     setForm(prev => ({ ...prev, [key]: value }))
@@ -197,14 +249,26 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
         return
       }
 
+      // Email validation
+if (!isValidEmail(form.email.trim())) {
+  showToast("Enter valid email address", "error")
+  return
+}
+
+// Phone validation
+if (!validatePhoneByCountry(form.phone, selectedCountry)) {
+  showToast("Enter valid phone number", "error")
+  return
+}
+
       // Name must not be only numbers
-      if (!hasLetter(form.name)) {
+      if (!isValidName(form.name)) {
         showToast("Name must contain at least one letter", "error")
         return
       }
 
       // Username must not be only numbers
-      if (!hasLetter(form.username)) {
+      if (!isValidUsername(form.username)) {
         showToast("Username must contain at least one letter", "error")
         return
       }
@@ -286,7 +350,12 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
         showToast("Session expired. Please login again", "error")
         return
       }
-      showToast(err.message || "Something went wrong", "error")
+      if (err instanceof DuplicateFieldError) {
+  showToast(err.message, "error")
+  return
+}
+
+showToast(err.message || "Something went wrong", "error")
     }
   }
 
@@ -354,7 +423,10 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
                   // Filter input (UX)
                   onChangeText={(v) => {
-                    const filtered = v.replace(/[^a-zA-Z0-9 ]/g, "")
+                    const filtered = v
+  .replace(/[^a-zA-Z0-9 ]/g, "")
+  .replace(/\s+/g, " ")
+  .replace(/^ /, "")
                     updateField("name", filtered)
 
                     // Auto-clear error while typing
@@ -411,8 +483,10 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
                 {rolesError && (
                   <Text style={styles.errorText}>{rolesError}</Text>
                 )}
-              </View>
+             
             </View>
+            </View>
+
 
             {/* ── GUEST EXTRA FIELDS — only shown when GUEST role is selected ── */}
             {isGuestRole && (
@@ -457,28 +531,90 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
             {/* ── END GUEST FIELDS ── */}
 
             {/* ── Row 2: Phone & Email ── */}
-            <View style={[styles.row, useOneCol && styles.rowColumn]}>
-              <View style={styles.field}>
-                <PhoneInput
-                  label="Phone Number"
-                  required
-                  value={form.phone}
-                  onChange={(v: string) => updateField("phone", v)}
-                />
-              </View>
-              <View style={styles.field}>
-                <Text style={[styles.label, { fontSize: labelSize }]}>Email Address *</Text>
-                <TextInput
-                  style={[styles.input, { height: inputHeight, paddingHorizontal: inputPadH, fontSize: labelSize }]}
-                  placeholder="user@company.com"
-                  placeholderTextColor="#9CA3AF"
-                  value={form.email}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  onChangeText={(v) => updateField("email", v)}
-                />
-              </View>
-            </View>
+           {/* ── Row 2: Phone & Email ── */}
+<View style={[styles.row, useOneCol && styles.rowColumn]}>
+
+  {/* Phone */}
+  <View style={styles.field}>
+    <Text style={[styles.label, { fontSize: labelSize }]}>
+      Phone Number *
+    </Text>
+
+    <PhoneInput
+      value={form.phone}
+      onChange={(value: string, country: any) => {
+        updateField("phone", value)
+        setSelectedCountry(country)
+      }}
+      required
+      error={
+        form.phone &&
+        form.phone.replace(selectedCountry?.dial || "", "").length !==
+          selectedCountry?.maxLength
+          ? `Enter exactly ${selectedCountry?.maxLength} digits`
+          : ""
+      }
+    />
+
+    <Text style={styles.helperText}>
+      Phone number must contain exactly{" "}
+      {selectedCountry?.maxLength || 10} digits
+    </Text>
+  </View>
+
+  {/* Email */}
+  <View style={styles.field}>
+    <Text style={[styles.label, { fontSize: labelSize }]}>
+      Email Address *
+    </Text>
+
+    <TextInput
+      style={[
+        styles.input,
+        fieldErrors.email
+          ? { borderColor: "#DC2626" }
+          : null,
+        {
+          height: inputHeight,
+          paddingHorizontal: inputPadH,
+          fontSize: labelSize
+        }
+      ]}
+      placeholder="user@company.com"
+      placeholderTextColor="#9CA3AF"
+      value={form.email}
+      keyboardType="email-address"
+      autoCapitalize="none"
+      onChangeText={(v) => {
+        updateField("email", v.toLowerCase())
+
+        if (fieldErrors.email) {
+          setFieldErrors((prev: any) => ({
+            ...prev,
+            email: "",
+          }))
+        }
+      }}
+      onBlur={() => {
+        setFieldErrors((prev: any) => ({
+          ...prev,
+          email: !form.email.trim()
+            ? "This field is required"
+            : isValidEmail(form.email)
+              ? ""
+              : "Enter valid email address"
+        }))
+      }}
+    />
+
+    {fieldErrors.email ? (
+      <Text style={styles.errorText}>
+        {fieldErrors.email}
+      </Text>
+    ) : null}
+  </View>
+
+</View>
 
             {/* ── Row 3: Username & Date ── */}
             <View style={[styles.row, useOneCol && styles.rowColumn]}>
@@ -497,8 +633,14 @@ export default function AddUserModal({ visible, onClose, onUserCreated }: any) {
 
                   // Filter + update
                   onChangeText={(v) => {
-                    const filtered = v.replace(/[^a-zA-Z0-9]/g, "")
-                    updateField("username", filtered)
+                    const filtered = v
+  .replace(/[^a-zA-Z0-9_ ]/g, "")
+  .replace(/\s+/g, " ")
+  .replace(/^ /, "")
+                    updateField(
+  "username",
+  filtered.toLowerCase()
+)
 
                     // Auto-clear error while typing
                     if (fieldErrors.username) {
@@ -706,6 +848,12 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
   },
+  helperText: {
+  fontSize: 11,
+  color: "#6B7280",
+  marginTop: 6,
+  lineHeight: 16,
+},
 
   guestBlockTitle: {
     fontWeight: "600",
