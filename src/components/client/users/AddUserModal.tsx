@@ -427,6 +427,7 @@ showToast(err.message || "Something went wrong", "error")
   .replace(/[^a-zA-Z0-9 ]/g, "")
   .replace(/\s+/g, " ")
   .replace(/^ /, "")
+ 
                     updateField("name", filtered)
 
                     // Auto-clear error while typing
@@ -637,6 +638,7 @@ showToast(err.message || "Something went wrong", "error")
   .replace(/[^a-zA-Z0-9_ ]/g, "")
   .replace(/\s+/g, " ")
   .replace(/^ /, "")
+   .replace(/^[0-9_]+/, "")
                     updateField(
   "username",
   filtered.toLowerCase()

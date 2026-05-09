@@ -85,6 +85,27 @@ const getTodayDate = () => {
   return `${yyyy}-${mm}-${dd}`
 }
 
+// Auto-detect country from a stored phone number (e.g. "+91XXXXXXXXXX")
+const detectCountryFromPhone = (phone: string) => {
+  if (!phone) return null
+  // Common dial codes — extend as needed
+  const dialCodes = [
+    { dial: "+1",   minLength: 10, maxLength: 10 },
+    { dial: "+91",  minLength: 10, maxLength: 10 },
+    { dial: "+44",  minLength: 10, maxLength: 10 },
+    { dial: "+61",  minLength: 9,  maxLength: 9  },
+    { dial: "+971", minLength: 9,  maxLength: 9  },
+    { dial: "+65",  minLength: 8,  maxLength: 8  },
+    { dial: "+60",  minLength: 9,  maxLength: 9  },
+    { dial: "+62",  minLength: 9,  maxLength: 12 },
+    { dial: "+92",  minLength: 10, maxLength: 10 },
+    { dial: "+880", minLength: 10, maxLength: 10 },
+  ]
+  // Sort by longest dial code first to avoid "+1" matching "+1XXX"
+  const sorted = [...dialCodes].sort((a, b) => b.dial.length - a.dial.length)
+  return sorted.find(c => phone.startsWith(c.dial)) ?? null
+}
+
 const formatRole = (role: string) => {
   if (!role) return ""
   return role
@@ -201,32 +222,27 @@ const [selectedCountry, setSelectedCountry] = useState<any>(null)
 
   // ── Populate form when user changes ──────────────────────────────────────
  useEffect(() => {
-
   if (user) {
-
-    // Reset selected country every time modal/user changes
-   
-
     setForm({
       name:             user.name             || "",
       email:            user.email            || "",
       phone:            user.phone            || "",
       username:         user.username         || "",
       role_id:          user.role_id          || "",
-
-      // Guest fields
       is_guest:         user.is_guest         || false,
       guest_role_label: user.guest_role_label || "",
       guest_start_at:   user.guest_start_at   || null,
       guest_end_at:     user.guest_end_at     || null,
     })
-
-    // Reset expiry section
+    // ← Auto-detect country from existing phone so no manual selection needed
+    if (user.phone) {
+      const detected = detectCountryFromPhone(user.phone)
+      if (detected) setSelectedCountry(detected)
+    }
     setUpdateExpiry(false)
     setNewValidFrom(getTodayDate())
     setNewValidTo(getTodayDate())
   }
-
 }, [user])
 
 if (!user) return null
@@ -577,6 +593,7 @@ email: form.email.trim().toLowerCase(),
   .replace(/\s+/g, " ")
   .replace(/^ /, "")
 .replace(/ $/, "")
+
                 updateField("name", filtered)
 
                 if (fieldErrors.name) {
@@ -749,6 +766,7 @@ email: form.email.trim().toLowerCase(),
   .replace(/\s+/g, " ")
 .replace(/^ /, "")
 .replace(/ $/, "")
+.replace(/^[0-9_]+/, "")
 .toLowerCase()
                 updateField("username", filtered)
 
