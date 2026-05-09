@@ -464,7 +464,7 @@ export default function OutletsScreen() {
       const fresh = res.data?.data || res.data;
       if (fresh?.client_id) outletData = fresh;
     } catch (_) { /* Non-fatal */ }
-    router.push({ pathname: "/client/outlet-onboarding", params: { client: outletData, viewOnly: true } });
+    router.push({ pathname: "/client/outlet-onboarding", params: { client: { ...outletData, max_outlets_allowed: planInfo?.outlets_allowed ?? outletData.max_outlets_allowed }, viewOnly: true } });
   };
 
   // ── Edit ───────────────────────────────────────────────────────────────────
@@ -476,7 +476,7 @@ export default function OutletsScreen() {
         { text: "Cancel", style: "cancel" },
         {
           text: "Continue", style: "default",
-          onPress: () => router.push({ pathname: "/client/outlet-onboarding", params: { client, viewOnly: false } }),
+    onPress: () => router.push({ pathname: "/client/outlet-onboarding", params: { client: { ...client, max_outlets_allowed: planInfo?.outlets_allowed ?? client.max_outlets_allowed }, viewOnly: false } }),
         },
       ],
     });
@@ -653,22 +653,29 @@ export default function OutletsScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>Outlets</Text>
-          <View style={styles.headerMetaRow}>
-            <Text style={styles.headerSub}>
-              {loading ? "Loading…" : `${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
-            </Text>
-            {planInfo && (
-              <>
-                <View style={styles.metaDot} />
-                <Text style={styles.limitText}>
-                  {Math.max(
-                    planInfo.outlets_allowed - outlets.filter((o: any) => !o.is_parent).length,
-                    0
-                  )}{" "}outlets left
-                </Text>
-              </>
-            )}
-          </View>
+         <View style={styles.headerMetaRow}>
+  {loading ? (
+    <Text style={styles.headerSub}>Loading…</Text>
+  ) : planInfo ? (
+    <>
+      <Text style={styles.headerSub}>
+        {outlets.length} of {planInfo.outlets_allowed} outlets registered
+      </Text>
+      {outlets.length < planInfo.outlets_allowed && (
+        <>
+          <View style={styles.metaDot} />
+          <Text style={styles.limitText}>
+            {planInfo.outlets_allowed - outlets.length} left
+          </Text>
+        </>
+      )}
+    </>
+  ) : (
+    <Text style={styles.headerSub}>
+      {`${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
+    </Text>
+  )}
+</View>
         </View>
 
         <TouchableOpacity

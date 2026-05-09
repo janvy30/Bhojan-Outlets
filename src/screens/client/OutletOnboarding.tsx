@@ -247,6 +247,7 @@ export default function OutletOnboarding({ navigation, route }: any) {
   const [submitting,     setSubmitting]     = useState(false);
   const [isActive,       setIsActive]       = useState<boolean>(true);
   const [togglingStatus, setTogglingStatus] = useState(false);
+  const [planInfo,       setPlanInfo]       = useState<{ outlets_allowed: number } | null>(null);
 
   // ── Tracks the name that was loaded from DB — used to skip dup-check when
   //    the admin saves without changing the restaurant name ──────────────────
@@ -264,6 +265,29 @@ export default function OutletOnboarding({ navigation, route }: any) {
 
   const dismissPopup = () =>
     setPopup((prev) => ({ ...prev, visible: false }));
+
+  // ── Fetch plan info to populate max_outlets_allowed (always read-only) ────
+  useEffect(() => {
+    const fetchPlan = async () => {
+      try {
+        const res = await api.get("/clients/plans/current", {
+          headers: { "X-Skip-Outlet-Header": "true" },
+        });
+        if (res.data?.success && res.data?.data) {
+          const allowed = res.data.data.outlets_allowed;
+          setPlanInfo({ outlets_allowed: allowed });
+          // Only pre-fill in create mode; edit mode gets it from fetchDetails
+          setForm((prev) => ({
+  ...prev,
+  max_outlets_allowed: prev.max_outlets_allowed || allowed?.toString() || "",
+}));
+        }
+      } catch {
+        // silently ignore — field will just stay empty
+      }
+    };
+    fetchPlan();
+  }, [isEdit]);
 
   // ── Fetch full outlet details on edit/view open ───────────────────────────
   useEffect(() => {
@@ -307,7 +331,8 @@ export default function OutletOnboarding({ navigation, route }: any) {
   d.number_of_outlets?.toString() || "",
 
 max_outlets_allowed:
-  d.max_outlets_allowed?.toString() || "",
+  d.max_outlets_allowed?.toString() ||
+  client?.max_outlets_allowed?.toString() || "",
 
 outlet_type: Array.isArray(d.outlet_type)
   ? d.outlet_type
@@ -604,6 +629,28 @@ if (form.mobile_secondary) {
   }
 }
 
+// SECONDARY EMAIL VALIDATION
+if (form.email_secondary && !isEmail(form.email_secondary)) {
+  setErrors((prev) => ({
+    ...prev,
+    email_secondary: "Please enter a valid email address",
+  }));
+  return;
+}
+
+// REQUIRED FIELD VALIDATION
+if (!validate()) {
+
+  showPopup({
+    icon: "",
+    title: "Incomplete Form",
+    message: "Please fill all required fields before submitting.",
+    buttons: [{ text: "OK", style: "default" }],
+  });
+
+  return;
+}
+
 // SUPPORT PHONE VALIDATION
 if (form.support_contact_number) {
 
@@ -622,18 +669,8 @@ if (form.support_contact_number) {
   }
 }
 
-// REQUIRED FIELD VALIDATION
-if (!validate()) {
 
-  showPopup({
-    icon: "",
-    title: "Incomplete Form",
-    message: "Please fill all required fields before submitting.",
-    buttons: [{ text: "OK", style: "default" }],
-  });
 
-  return;
-}
 
 
     // ── COMBINED DUPLICATE CHECK (all fields checked in parallel) ─────────────
@@ -960,7 +997,7 @@ return (
               required
               value={form.restaurant_brand_name}
               onChange={(v: string) => {
-                updateField("restaurant_brand_name", v);
+                updateField("restaurant_brand_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50));
                 setDupErrors((prev) => ({ ...prev, restaurant_brand_name: "" }));
               }}
               onBlur={checkBrandNameOnBlur}
@@ -971,7 +1008,7 @@ return (
               label="Legal Business Name"
               value={form.legal_business_name}
               required
-              onChange={(v: string) => updateField("legal_business_name", v)}
+              onChange={(v: string) => updateField("legal_business_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))}
               error={errors.legal_business_name}
               editable={!viewOnly}
             />
@@ -988,7 +1025,7 @@ return (
               required
               value={form.contact_person_name}
               onChange={(v: string) => {
-                const clean = v.replace(/[^A-Za-z\s]/g, "");
+                const clean = v.replace(/[^A-Za-z\s]/g, "").slice(0, 50);
                 updateField("contact_person_name", clean);
               }}
               error={errors.contact_person_name}
@@ -997,7 +1034,7 @@ return (
             <TextField
               label="Contact Person Role"
               value={form.contact_person_role}
-              onChange={(v: string) => updateField("contact_person_role", v)}
+              onChange={(v: string) => updateField("contact_person_role", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))}
               error={errors.contact_person_role}
               editable={!viewOnly}
             />
@@ -1032,7 +1069,7 @@ return (
               autoCorrect={false}
 
               onChange={(v: string) => {
-                updateField("email_primary", v.trim());
+                updateField("email_primary", v.trim().slice(0, 25));
 
                 setDupErrors((prev) => ({
                   ...prev,
@@ -1073,12 +1110,31 @@ return (
               editable={!viewOnly}
             />
             <TextField
-              label="Secondary Email ID"
-              value={form.email_secondary}
-              onChange={(v: string) => updateField("email_secondary", v)}
-              error={errors.email_secondary}
-              editable={!viewOnly}
-            />
+  label="Secondary Email ID"
+  value={form.email_secondary}
+  keyboardType="email-address"
+  autoCapitalize="none"
+  autoCorrect={false}
+  onChange={(v: string) => {
+    updateField("email_secondary", v.trim().slice(0, 50));
+    if (errors.email_secondary) {
+      setErrors((prev) => ({ ...prev, email_secondary: "" }));
+    }
+  }}
+  onBlur={() => {
+    if (!form.email_secondary) return;
+    if (!isEmail(form.email_secondary)) {
+      setErrors((prev) => ({
+        ...prev,
+        email_secondary: "Please enter a valid email address",
+      }));
+    } else {
+      setErrors((prev) => ({ ...prev, email_secondary: "" }));
+    }
+  }}
+  error={errors.email_secondary}
+  editable={!viewOnly}
+/>
           </FormGrid>
         </View>
 
@@ -1101,46 +1157,76 @@ return (
         <SectionHeading title="Outlet Configuration" />
         <View style={styles.card}>
           <FormGrid>
+            {/* Max Outlets Allowed — always read-only, auto-filled from plan */}
             <TextField
               label="Max Outlets Allowed"
               value={form.max_outlets_allowed || ""}
-              onChange={(v: string) =>
-                updateField("max_outlets_allowed", v.replace(/[^0-9]/g, "").slice(0, 4))
-              }
+              onChange={() => {}}
               error={errors.max_outlets_allowed}
-              editable={!viewOnly}
+              editable={false}
             />
-            <Dropdown
+
+            {/* Outlet Type — multi-select checkbox */}
+            <Checkbox
               label="Outlet Type"
-              options={["Dine-in", "Takeaway", "Delivery", "Multi"]}
+              options={["Dine-in", "Takeaway", "Delivery"]}
               value={
-  Array.isArray(form.outlet_type)
-    ? form.outlet_type[0] || ""
-    : form.outlet_type || ""
-}
-              onChange={(v: string) =>
-                updateField("outlet_type", v === "Multi" ? "All" : v)
+                Array.isArray(form.outlet_type)
+                  ? form.outlet_type
+                  : form.outlet_type
+                  ? [form.outlet_type]
+                  : []
               }
+              onChange={(val: string[]) => {
+                updateField("outlet_type", val);
+                const hasDineIn = val.includes("Dine-in");
+                if (hasDineIn) {
+                  updateField("seating_enabled", "Yes");
+                  updateField("table_management_enabled", "Yes");
+                } else {
+                  updateField("seating_enabled", "No");
+                  updateField("table_management_enabled", "No");
+                  updateField("number_of_tables", "");
+                  updateField("seating_type", []);
+                }
+              }}
               error={errors.outlet_type}
               disabled={viewOnly}
             />
-            <Checkbox
-  label="Seating Type"
-  options={["AC", "NON-AC"]}
-  value={form.seating_type || []}
-  onChange={(val: string[]) => updateField("seating_type", val)}
-  error={errors.seating_type}
-  disabled={viewOnly}
-/>
+
+            {/* Seating Type — only shown when Dine-in is selected */}
+            {(Array.isArray(form.outlet_type)
+              ? form.outlet_type
+              : form.outlet_type
+              ? [form.outlet_type]
+              : []
+            ).includes("Dine-in") && (
+              <Checkbox
+                label="Seating Type"
+                options={["AC", "NON-AC"]}
+                value={form.seating_type || []}
+                onChange={(val: string[]) => updateField("seating_type", val)}
+                error={errors.seating_type}
+                disabled={viewOnly}
+              />
+            )}
 
             <Dropdown
-  label="Seating Enabled"
-  options={["Yes", "No"]}
-  value={form.seating_enabled}
-  onChange={(v: string) => updateField("seating_enabled", v)}
-  error={errors.seating_enabled}
-  disabled={viewOnly}
-/>
+              label="Seating Enabled"
+              options={["Yes", "No"]}
+              value={form.seating_enabled}
+              onChange={(v: string) => updateField("seating_enabled", v)}
+              error={errors.seating_enabled}
+              disabled={
+                viewOnly ||
+                !(Array.isArray(form.outlet_type)
+                  ? form.outlet_type
+                  : form.outlet_type
+                  ? [form.outlet_type]
+                  : []
+                ).includes("Dine-in")
+              }
+            />
             <Dropdown
               label="Table Management"
               options={["Yes", "No"]}
@@ -1208,7 +1294,7 @@ return (
             <TextField
               label="Billing Name"
               value={form.billing_name}
-              onChange={(v: string) => updateField("billing_name", v)}
+             onChange={(v: string) => updateField("billing_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))}
               error={errors.billing_name}
               editable={!viewOnly}
             />
