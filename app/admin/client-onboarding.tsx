@@ -279,9 +279,10 @@ function OnboardingScreen({ navigation, route }: any) {
 
       if (key === "login_method") {
         const normalized = String(value || "").trim().toLowerCase();
-        if (normalized === "password") return "Password";
+        if (normalized === "password") return "PASSWORD";
         if (normalized === "otp") return "OTP";
         if (normalized === "both") return "Both";
+        if (normalized === "username & password") return "PASSWORD";
         return value;
       }
 
@@ -498,6 +499,27 @@ function OnboardingScreen({ navigation, route }: any) {
 
       if (draftId) {
         await deleteDraft(DRAFT_KEYS.ADD_NEW_CLIENT, draftId as string);
+      }
+
+      if (mode === "edit" && clientId) {
+        // Re-fetch fresh data so info/view reflects the latest saved values
+        try {
+          const freshData = await getClientById(clientId as string);
+          if (freshData) {
+            Object.keys(freshData).forEach((key) => {
+              const normalized = normalizeClientValue(key, freshData[key]);
+              if (key === "latitude") {
+                updateField("google_latitude", normalized);
+              } else if (key === "longitude") {
+                updateField("google_longitude", normalized);
+              } else if (key !== "kyc_document_path") {
+                updateField(key, normalized);
+              }
+            });
+          }
+        } catch (e) {
+          console.log("Re-fetch after update failed:", e);
+        }
       }
 
       showAlert(

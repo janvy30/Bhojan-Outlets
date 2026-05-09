@@ -8,11 +8,7 @@ import ReadOnlyField from "../inputs/ReadOnlyField";
 
 export default function AdminTrackingBlock({ mode }: any) {
   const { form, updateField, errors } = useOnboarding();
-
-  // BUG FIX: When payment_status is UNPAID, onboarding_status is
-  // forced to INACTIVE automatically (set in SubscriptionBillingBlock).
-  // Lock the dropdown so the admin cannot manually override it back
-  // to ACTIVE while payment is still pending.
+  
   const isPaymentUnpaid =
     (form.payment_status || "").toUpperCase() === "UNPAID";
 
@@ -73,7 +69,7 @@ return (
         label="Login Method"
         required
         options={[
-          { label: "Username & Password", value: "PASSWORD" },
+          { label: "Username", value: "PASSWORD" },
           { label: "OTP", value: "OTP" },
           { label: "Both", value: "Both" },
         ]}
