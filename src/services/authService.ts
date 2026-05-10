@@ -139,3 +139,55 @@ export const resetPassword = async (
     newPassword,
   });
 };
+
+/**
+ * ============================================================
+ * PHONE VERIFICATION
+ * ============================================================
+ */
+
+export const sendPhoneOtpVerification =
+  async () => {
+
+    return post(
+      "/auth/send-phone-otp",
+      {}
+    );
+
+};
+
+export const verifyPhoneOtp =
+  async (otp: string) => {
+
+    return post(
+      "/auth/verify-phone",
+      { otp }
+    );
+
+};
+
+/**
+ * ============================================================
+ * EMAIL VERIFICATION
+ * ============================================================
+ */
+
+export const sendEmailOtpVerification =
+  async () => {
+
+    return post(
+      "/auth/send-email-otp",
+      {}
+    );
+
+};
+
+export const verifyEmailOtp =
+  async (otp: string) => {
+
+    return post(
+      "/auth/verify-email",
+      { otp }
+    );
+
+};

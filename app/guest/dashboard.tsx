@@ -16,6 +16,7 @@ import BASE_URL from "../../src/config/api";
 import ProfileDropdown from "@/components/common/ProfileDropdown";
 import OrderModule from "@/modules/order/OrderModule";
 import MenuModule from "@/modules/menu/MenuModule";
+import ForceOnboardingModal from "../../src/components/onboarding/ForceOnboardingModal";
 
 /* ================================
    TYPES
@@ -55,7 +56,18 @@ export default function GuestDashboard() {
   const [activeScreen, setActiveScreen] = useState("Overview");
   const [restaurantName, setRestaurantName] = useState("");
   const [roleName, setRoleName]         = useState("");
-  const [guestLabel, setGuestLabel]     = useState(""); // e.g. "Auditor"
+  const [guestLabel, setGuestLabel]     = useState("");
+  const [showOnboarding, setShowOnboarding] =
+    useState(false);
+
+  const [phoneVerified, setPhoneVerified] =
+    useState(false);
+
+  const [emailVerified, setEmailVerified] =
+    useState(false);
+
+  const [passwordChanged, setPasswordChanged] =
+    useState(false);
 
   const { width } = useWindowDimensions();
   const isMobile  = width < 768;
@@ -84,6 +96,67 @@ export default function GuestDashboard() {
   }, [isSidebarOpen, isMobile]);
 
   const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
+
+  useEffect(() => {
+
+  checkOnboarding();
+
+}, []);
+
+const checkOnboarding = async () => {
+
+  try {
+
+    const raw =
+      await AsyncStorage.getItem(
+        "onboarding"
+      );
+
+    const onboarding =
+      raw ? JSON.parse(raw) : null;
+
+    console.log(
+      "GUEST ONBOARDING:",
+      onboarding
+    );
+
+    if (!onboarding) return;
+
+    const requiresPhone =
+      onboarding.requires_phone_verification;
+
+    const requiresEmail =
+      onboarding.requires_email_verification;
+
+    const requiresPassword =
+      onboarding.requires_password_change;
+
+    setPhoneVerified(!requiresPhone);
+
+    setEmailVerified(!requiresEmail);
+
+    setPasswordChanged(!requiresPassword);
+
+    if (
+      requiresPhone ||
+      requiresEmail ||
+      requiresPassword
+    ) {
+
+      setShowOnboarding(true);
+
+    }
+
+  } catch (err) {
+
+    console.log(
+      "ONBOARDING ERROR:",
+      err
+    );
+
+  }
+
+};
 
   /* ── Data loading ──────────────────────────────────────────────────────── */
   const loadPermissions = async () => {
@@ -124,6 +197,72 @@ export default function GuestDashboard() {
     }
   };
 
+  const handleVerifyPhone = async () => {
+
+  setPhoneVerified(true);
+
+  await updateOnboarding({
+    requires_phone_verification: false
+  });
+
+};
+
+const handleVerifyEmail = async () => {
+
+  setEmailVerified(true);
+
+  await updateOnboarding({
+    requires_email_verification: false
+  });
+
+};
+
+const handleChangePassword = async () => {
+
+  setPasswordChanged(true);
+
+  await updateOnboarding({
+    requires_password_change: false
+  });
+
+};
+
+const updateOnboarding = async (
+  updates: any
+) => {
+
+  const raw =
+    await AsyncStorage.getItem(
+      "onboarding"
+    );
+
+  const onboarding =
+    raw ? JSON.parse(raw) : {};
+
+  const updated = {
+    ...onboarding,
+    ...updates
+  };
+
+  await AsyncStorage.setItem(
+    "onboarding",
+    JSON.stringify(updated)
+  );
+
+  const completed =
+
+    !updated.requires_password_change &&
+    !updated.requires_phone_verification &&
+    !updated.requires_email_verification;
+
+  if (completed) {
+
+    setShowOnboarding(false);
+
+  }
+
+};
+
   useFocusEffect(
     useCallback(() => {
       loadPermissions();
@@ -140,6 +279,18 @@ export default function GuestDashboard() {
 
   /* ── UI ────────────────────────────────────────────────────────────────── */
   return (
+  <>
+
+    <ForceOnboardingModal
+      visible={showOnboarding}
+      phoneVerified={phoneVerified}
+      emailVerified={emailVerified}
+      passwordChanged={passwordChanged}
+      onVerifyPhone={handleVerifyPhone}
+      onVerifyEmail={handleVerifyEmail}
+      onChangePassword={handleChangePassword}
+    />
+
     <View style={{ flex: 1 }}>
 
       {/* ══════════════════════════════════
@@ -290,5 +441,6 @@ export default function GuestDashboard() {
 
       </Animated.View>
     </View>
+    </>
   );
 }

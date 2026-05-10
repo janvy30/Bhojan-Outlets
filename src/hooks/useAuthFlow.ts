@@ -5,7 +5,10 @@ import {
   verifyOtp,
 } from "../services/authService";
 
-import { saveTokens } from "../utils/storage";
+import {
+  saveTokens,
+  storage
+} from "../utils/storage";
 import { useAuth } from "../context/AuthContext";
 import { setApiToken } from "../services/api";
 
@@ -29,25 +32,66 @@ export const useAuthFlow = () => {
    * ============================================================
    */
   const handleAuthSuccess = async (data: any) => {
-    const accessToken = data.accessToken;
-    const refreshToken = data.refreshToken;
 
-    // Save tokens
-    await saveTokens(accessToken, refreshToken);
+  const payload =
+    data?.data || data;
 
-    //   CRITICAL: sync with axios
-    setApiToken(accessToken);
+  const accessToken =
+    payload.accessToken;
 
-    // Optional: context
-    await setAuthToken(accessToken);
+  const refreshToken =
+    payload.refreshToken;
 
-    console.log("✅ AUTH SUCCESS:", data);
+  const onboarding =
+    payload?.onboarding || {};
+
+  const onboardingRequired =
+
+    onboarding.requires_password_change ||
+    onboarding.requires_phone_verification ||
+    onboarding.requires_email_verification;
+
+  console.log(
+    "ONBOARDING REQUIRED:",
+    onboardingRequired
+  );
+
+  // SAVE TEMP TOKENS
+  await saveTokens(
+    accessToken,
+    refreshToken
+  );
+
+  // SAVE ONBOARDING
+  await storage.setJSON(
+    "onboarding",
+    onboarding
+  );
+
+  // IMPORTANT:
+  // DO NOT AUTHENTICATE YET
+  if (onboardingRequired) {
 
     return {
       success: true,
-      data,
+      requiresOnboarding: true,
+      onboarding
     };
+
+  }
+
+  // NORMAL LOGIN
+  setApiToken(accessToken);
+
+  await setAuthToken(accessToken);
+
+  return {
+    success: true,
+    data
   };
+
+};
+
 
   /**
    * ============================================================
@@ -99,6 +143,7 @@ export const useAuthFlow = () => {
    */
   const handlePasswordLogin = async () => {
     try {
+      await storage.remove("onboarding");
       setLoading(true);
       setError("");
 

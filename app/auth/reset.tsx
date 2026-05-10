@@ -14,6 +14,7 @@ import PhoneInput from "../../src/components/PhoneInput";
 import { authStyles as styles } from "../../src/constants/authStyles";
 
 import * as authService from "../../src/services/authService";
+import { storage } from "../../src/utils/storage";
 
 // ── SVG Icon Components ────────────────────────────────────────────────────
 
@@ -295,17 +296,57 @@ export default function ResetPasswordScreen({ navigation }: any) {
   };
 
   const handleResetPassword = async () => {
+
     try {
+
       setLoading(true);
       setError("");
-      await authService.resetPassword(fullPhone, otp, newPassword);
-      Alert.alert("Success", "Password reset successful");
-      navigation.replace("Login");
+
+      await authService.resetPassword(
+        fullPhone,
+        otp,
+        newPassword
+      );
+
+      // UPDATE ONBOARDING STATE
+      const onboarding =
+        await storage.getJSON("onboarding");
+
+      if (onboarding) {
+
+        onboarding.requires_password_change = false;
+
+        await storage.setJSON(
+          "onboarding",
+          onboarding
+        );
+
+      }
+
+      Alert.alert(
+        "Success",
+        "Password reset successful"
+      );
+
+      navigation.replace(
+        "ForceOnboarding"
+      );
+
     } catch (err) {
-      setError(getErrorMessage(err, "Reset failed"));
+
+      setError(
+        getErrorMessage(
+          err,
+          "Reset failed"
+        )
+      );
+
     } finally {
+
       setLoading(false);
+
     }
+
   };
 
   return (

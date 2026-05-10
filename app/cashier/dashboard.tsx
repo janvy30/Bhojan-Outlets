@@ -13,6 +13,7 @@ import Svg, { Path } from "react-native-svg";
 
 import BASE_URL from "../../src/config/api";
 import ProfileDropdown from "@/components/common/ProfileDropdown";
+import ForceOnboardingModal from "../../src/components/onboarding/ForceOnboardingModal";
 
 export default function CashierDashboard({ navigation }) {
 
@@ -21,6 +22,17 @@ export default function CashierDashboard({ navigation }) {
   const [permissions, setPermissions] = useState({});
   const [restaurantName, setRestaurantName] = useState("");
   const [roleName, setRoleName] = useState("");
+  const [showOnboarding, setShowOnboarding] =
+    useState(false);
+
+  const [phoneVerified, setPhoneVerified] =
+    useState(false);
+
+  const [emailVerified, setEmailVerified] =
+    useState(false);
+
+  const [passwordChanged, setPasswordChanged] =
+    useState(false);
 
   /* RESPONSIVE + ANIMATION */
 
@@ -57,6 +69,67 @@ export default function CashierDashboard({ navigation }) {
   const toggleSidebar = () => {
     setIsSidebarOpen((prev) => !prev);
   };
+
+  useEffect(() => {
+
+  checkOnboarding();
+
+}, []);
+
+const checkOnboarding = async () => {
+
+  try {
+
+    const raw =
+      await AsyncStorage.getItem(
+        "onboarding"
+      );
+
+    const onboarding =
+      raw ? JSON.parse(raw) : null;
+
+    console.log(
+      "CASHIER ONBOARDING:",
+      onboarding
+    );
+
+    if (!onboarding) return;
+
+    const requiresPhone =
+      onboarding.requires_phone_verification;
+
+    const requiresEmail =
+      onboarding.requires_email_verification;
+
+    const requiresPassword =
+      onboarding.requires_password_change;
+
+    setPhoneVerified(!requiresPhone);
+
+    setEmailVerified(!requiresEmail);
+
+    setPasswordChanged(!requiresPassword);
+
+    if (
+      requiresPhone ||
+      requiresEmail ||
+      requiresPassword
+    ) {
+
+      setShowOnboarding(true);
+
+    }
+
+  } catch (err) {
+
+    console.log(
+      "ONBOARDING ERROR:",
+      err
+    );
+
+  }
+
+};
 
   /* ================= API ================= */
 
@@ -101,6 +174,73 @@ export default function CashierDashboard({ navigation }) {
     loadPermissions();
   }, []);
 
+
+  const handleVerifyPhone = async () => {
+
+  setPhoneVerified(true);
+
+  await updateOnboarding({
+    requires_phone_verification: false
+  });
+
+};
+
+const handleVerifyEmail = async () => {
+
+  setEmailVerified(true);
+
+  await updateOnboarding({
+    requires_email_verification: false
+  });
+
+};
+
+const handleChangePassword = async () => {
+
+  setPasswordChanged(true);
+
+  await updateOnboarding({
+    requires_password_change: false
+  });
+
+};
+
+const updateOnboarding = async (
+  updates: any
+) => {
+
+  const raw =
+    await AsyncStorage.getItem(
+      "onboarding"
+    );
+
+  const onboarding =
+    raw ? JSON.parse(raw) : {};
+
+  const updated = {
+    ...onboarding,
+    ...updates
+  };
+
+  await AsyncStorage.setItem(
+    "onboarding",
+    JSON.stringify(updated)
+  );
+
+  const completed =
+
+    !updated.requires_password_change &&
+    !updated.requires_phone_verification &&
+    !updated.requires_email_verification;
+
+  if (completed) {
+
+    setShowOnboarding(false);
+
+  }
+
+};
+
   const handleLogout = async () => {
     await AsyncStorage.clear();
     navigation.replace("Login");
@@ -117,6 +257,18 @@ export default function CashierDashboard({ navigation }) {
   /* ================= UI ================= */
 
   return (
+  <>
+
+    <ForceOnboardingModal
+      visible={showOnboarding}
+      phoneVerified={phoneVerified}
+      emailVerified={emailVerified}
+      passwordChanged={passwordChanged}
+      onVerifyPhone={handleVerifyPhone}
+      onVerifyEmail={handleVerifyEmail}
+      onChangePassword={handleChangePassword}
+    />
+
     <View style={{ flex: 1 }}>
 
       {/* SIDEBAR */}
@@ -230,6 +382,7 @@ export default function CashierDashboard({ navigation }) {
 
       </Animated.View>
     </View>
+    </>
   );
 }
 

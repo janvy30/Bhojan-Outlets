@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker"
 import * as DocumentPicker from "../../../native/documentPicker"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import {
   Image,
   Modal,
@@ -22,19 +22,14 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
   const { selectedOutlet } = useOutlet()
   const { user } = useAuth()
 
+  console.log("FULL AUTH USER:", user)
+
   const [file, setFile] = useState<any>(null)
   const [paymentTitle, setPaymentTitle] = useState("")
   const [paymentType, setPaymentType] = useState("")
-  const [uploadedBy, setUploadedBy] = useState(user?.name || "")
   const [date, setDate] = useState<Date>(new Date())
   const [showPicker, setShowPicker] = useState(false)
   const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    if (user?.name) {
-      setUploadedBy(user.name)
-    }
-  }, [user])
 
   const formatDate = (d: Date) => {
     if (!(d instanceof Date) || isNaN(d.getTime())) return ""
@@ -66,7 +61,6 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
     setFile(null)
     setPaymentTitle("")
     setPaymentType("")
-    setUploadedBy("")
     setDate(new Date())
   }
 
@@ -100,7 +94,7 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
 
     const res = await api.post("/qr/upload", formData, {
       headers: {
-        "x-user-id": user?.user_id,
+        "x-user-id": user?.id,
       },
     })
 
@@ -243,7 +237,7 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
             {/* UPLOADED BY */}
             <Text style={[styles.label, { fontSize: labelSize }]}>Uploaded By</Text>
             <TextInput
-              value={uploadedBy}
+              value={user?.name || ""}
               editable={false}
               style={[styles.input, styles.readOnly, { padding: inputPad, fontSize: labelSize }]}
             />
@@ -266,7 +260,7 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
                     background: "transparent",
                   }}
                 />
-                <Text style={styles.calendarIcon}>📅</Text>
+                <Text style={styles.calendarIcon}></Text>
               </View>
             ) : (
               <>
@@ -275,7 +269,7 @@ export default function UploadQRModal({ visible, onClose, onSuccess }: any) {
                   onPress={() => setShowPicker(true)}
                 >
                   <Text style={{ fontSize: labelSize }}>{formatDate(date)}</Text>
-                  <Text style={styles.calendarIcon}>📅</Text>
+                  <Text style={styles.calendarIcon}></Text>
                 </TouchableOpacity>
                 {showPicker && (
                   <DateTimePicker

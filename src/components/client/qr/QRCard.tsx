@@ -110,7 +110,7 @@ export default function QRCard({ qr, onRefresh }: any) {
     }
   }
 
-  // 👇 ONLY CHANGE - Modified handleView function
+  // Modified handleView function
   const handleView = () => {
     // Check if QR is inactive
     if (!isActive) {
@@ -178,11 +178,11 @@ const handleDownload = async () => {
         <Text style={styles.detail}>Payment: {qr.paymentType}</Text>
       </View>
       
-      {/* Title 
+      {/* Title */}
       <View style={styles.infoRow}>
         <UserIcon />
         <Text style={styles.detail}>Uploaded by: {qr.uploadedBy}</Text>
-      </View> */}
+      </View>
 
       <View style={styles.infoRow}>
         <CalendarIcon />

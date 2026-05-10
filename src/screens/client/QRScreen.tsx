@@ -29,7 +29,7 @@ export default function QRScreen() {
         id: item.qr_id || `${item.qr_image_path}-${index}`, 
         name: item.upi_id || "QR Payment",
         paymentType: item.upi_id || "-",
-        uploadedBy: item.created_by,
+        uploadedBy: item.creator?.name || "-",
         uploadDate: item.created_at,
         image: `http://localhost:5000/${item.qr_image_path.replace(/\\/g, "/")}`, 
         fileName: item.qr_image_path?.split("/").pop(),

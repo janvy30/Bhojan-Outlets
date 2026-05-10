@@ -21,6 +21,7 @@ import { authStyles as styles } from "../../src/constants/authStyles";
 import BASE_URL from "../../src/config/api";
 import { useAuth } from "../../src/context/AuthContext";
 import { storage } from "../../src/utils/storage";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   loginWithPassword,
   sendOtp,
@@ -361,15 +362,42 @@ export default function LoginScreen({ navigation }: any) {
     } catch { return {}; }
   };
 
-  const handleRedirect = (_user: any) => navigation.replace("StaffDashboard");
-
   // ── Send / Resend OTP ─────────────────────────────────────
   const handleSendOtp = async () => {
+
     if (loading) return;
-    setLoading(true); setError("");
-    try   { await sendOtp(identifier); }
-    catch (e) { console.log("OTP send error:", e); }
-    finally   { setOtpSent(true); startTimer(); setLoading(false); }
+
+    setLoading(true);
+    setError("");
+
+    try {
+
+      await sendOtp(identifier);
+
+      // ONLY SUCCESS SHOULD REACH HERE
+      setOtpSent(true);
+
+      startTimer();
+
+    } catch (e: any) {
+
+      console.log("OTP send error:", e);
+
+      // RESET OTP FLOW
+      setOtpSent(false);
+
+      setOtp("");
+
+      setError(
+        e?.message ||
+        "Failed to send OTP"
+      );
+
+    } finally {
+
+      setLoading(false);
+
+    }
   };
 
   // ── Primary submit handler ────────────────────────────────
@@ -381,18 +409,73 @@ export default function LoginScreen({ navigation }: any) {
       if (loginType === "phone") {
         if (!otpSent) { await handleSendOtp(); return; }
         const res     = await verifyOtp(identifier, otp);
+
         const session = res?.data;
-        const perms   = await fetchPermissions(session.accessToken);
-        await storage.setJSON("permissions", perms);
+
+        const onboarding =
+          session?.data?.onboarding ||
+          session?.onboarding;
+
+        console.log(
+          "SAVING ONBOARDING:",
+          onboarding
+        );
+
+        if (onboarding) {
+
+          await AsyncStorage.setItem(
+            "onboarding",
+            JSON.stringify(onboarding)
+          );
+
+        }
+
+        const perms =
+          await fetchPermissions(
+            session.accessToken
+          );
+
+        await storage.setJSON(
+          "permissions",
+          perms
+        );
+
         await signIn(session);
-        handleRedirect(session.user);
+
       } else {
         const res     = await loginWithPassword(identifier, password);
+
         const session = res?.data;
-        const perms   = await fetchPermissions(session.accessToken);
-        await storage.setJSON("permissions", perms);
+
+        const onboarding =
+          session?.data?.onboarding ||
+          session?.onboarding;
+
+        console.log(
+          "SAVING ONBOARDING:",
+          onboarding
+        );
+
+        if (onboarding) {
+
+          await AsyncStorage.setItem(
+            "onboarding",
+            JSON.stringify(onboarding)
+          );
+
+        }
+
+        const perms =
+          await fetchPermissions(
+            session.accessToken
+          );
+
+        await storage.setJSON(
+          "permissions",
+          perms
+        );
+
         await signIn(session);
-        handleRedirect(session.user);
       }
     } catch (e: any) {
       setError(e?.message || "Login failed");
