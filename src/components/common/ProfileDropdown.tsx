@@ -5,12 +5,16 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  Image,
 } from "react-native";
 import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Svg, { Path, Circle } from "react-native-svg";
 import { useRouter } from "../../navigation";
 import { useAuth } from "../../context/AuthContext";
+import BASE_URL from "../../config/api";
+
+const FILE_BASE_URL = BASE_URL.replace("/api", "");
 
 // ── Inline SVG icons ──────────────────────────────────────────────
 const ProfileIcon = () => (
@@ -76,6 +80,7 @@ export default function ProfileDropdown() {
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [role, setRole] = useState("");
+  const [profileImage, setProfileImage] = useState("");
   const navigation = useRouter();
   const [hovered, setHovered] = useState(null);
 
@@ -86,6 +91,7 @@ export default function ProfileDropdown() {
         const parsed = raw ? JSON.parse(raw) : null;
         setUsername(parsed?.name || parsed?.username || "User");
         setRole(parsed?.role || parsed?.role_name || "");
+        setProfileImage(parsed?.profile_image_path || "");
       } catch {}
     };
     load();
@@ -117,10 +123,18 @@ export default function ProfileDropdown() {
         style={styles.avatarRow}
       >
         <Text style={styles.usernameText}>{username}</Text>
-
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
+        {profileImage ? (
+          <Image
+            source={{
+              uri: `${FILE_BASE_URL}${profileImage}`,
+            }}
+            style={styles.avatar}
+          />
+        ) : (
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+        )}
 
         <Svg
           width={16}
@@ -147,9 +161,18 @@ export default function ProfileDropdown() {
           <View style={styles.dropdown}>
             {/* Header */}
             <View style={styles.dropdownHeader}>
+            {profileImage ? (
+              <Image
+                source={{
+                  uri: `${FILE_BASE_URL}${profileImage}`,
+                }}
+                style={styles.avatarLarge}
+              />
+            ) : (
               <View style={styles.avatarLarge}>
                 <Text style={styles.avatarLargeText}>{initial}</Text>
               </View>
+            )}
               <View style={styles.dropdownMeta}>
                 <Text style={styles.dropdownName} numberOfLines={1}>
                   {username}

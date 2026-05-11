@@ -5,43 +5,181 @@ import {
   Pressable,
   Image,
   ScrollView,
+  Platform,
 } from "react-native";
-import { useState } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useState, useEffect } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "../src/context/AuthContext";
 import { launchImageLibrary } from "react-native-image-picker";
 import Svg, { Path } from "react-native-svg";
+import api from "../src/services/api";
+import BASE_URL from "../src/config/api";
+import ImageResizer from "react-native-image-resizer";
+
+
+
+
+const compressWebImage = (file: File): Promise<File> => {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    const reader = new FileReader();
+
+    reader.readAsDataURL(file);
+
+    reader.onload = (event: any) => {
+      img.src = event.target.result;
+    };
+
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+
+   const MAX_WIDTH = 800;
+
+const finalWidth =
+  img.width > MAX_WIDTH
+    ? MAX_WIDTH
+    : img.width;
+
+const scaleSize =
+  img.width > 0
+    ? finalWidth / img.width
+    : 1;
+
+canvas.width = finalWidth;
+
+canvas.height =
+  Math.max(1, img.height * scaleSize);
+
+      const ctx = canvas.getContext("2d");
+
+      ctx?.drawImage(
+        img,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error("Compression failed"));
+            return;
+          }
+
+          const compressedFile = new File(
+            [blob],
+            file.name,
+            {
+              type: "image/jpeg",
+            }
+          );
+
+          resolve(compressedFile);
+        },
+        "image/jpeg",
+        0.7
+      );
+    };
+
+    img.onerror = reject;
+  });
+};
+
+
+const FILE_BASE_URL = BASE_URL.replace("/api", "");
+
+
+const MAX_SIZE = 2 * 1024 * 1024;
+
+const compressMobileImage = async (asset: any) => {
+  try {
+    const resized = await ImageResizer.createResizedImage(
+      asset.uri,
+      800,
+      800,
+      "JPEG",
+      70
+    );
+
+    return {
+      uri: resized.uri,
+      name: asset.fileName || "profile.jpg",
+      type: "image/jpeg",
+    };
+  } catch (error) {
+    console.log("Compression error:", error);
+    throw error;
+  }
+};
 
 export default function ProfileScreen({ navigation }) {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
 
-  const [image, setImage] = useState(null);
+  const [image, setImage] = useState<any>(null);
+const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  const pickImage = async () => {
-    try {
-      const result = await launchImageLibrary({
-        mediaType: "photo",
-        quality: 0.7,
-      });
+useEffect(() => {
+  return () => {
+   if (Platform.OS === "web" && previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+  }
+  };
+}, [previewUrl]);
+const handleSaveProfile = async () => {
+  try {
+    if (!image) {
+      alert("Please select profile image");
+      return;
+    }
 
-      if (result.didCancel) return;
+    const formData = new FormData();
 
-      if (result.assets && result.assets.length > 0) {
-        setImage(result.assets[0].uri);
+   if (Platform.OS === "web") {
+      formData.append("profile_image", image.file);
+    } else {
+      formData.append("profile_image", {
+        uri: image.uri,
+        name: image.name,
+        type: image.type,
+      } as any);
+    }
+
+    formData.append("user_id", user?.id);
+    formData.append("role", user?.role);
+
+    const response = await api.post(
+      "/profile/upload-image",
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "x-user-id": user?.id,
+        },
       }
-    } catch (error) {
-      console.log("Image pick error:", error);
-    }
-  };
+    );
 
-  const handleSaveProfile = async () => {
-    try {
-      console.log("Saving profile...");
-      alert("Profile updated successfully");
-    } catch (error) {
-      console.log("Save error:", error);
-      alert("Failed to update profile");
-    }
-  };
+    console.log("UPLOAD SUCCESS:", response.data);
+
+    const updatedUser = {
+  ...user,
+  profile_image_path: response.data.profile_image_path,
+};
+
+await AsyncStorage.setItem(
+  "user",
+  JSON.stringify(updatedUser)
+);
+
+setUser(updatedUser);
+
+    alert("Profile updated successfully");
+
+  } catch (error: any) {
+    console.log("Save error:", error?.response?.data || error.message);
+    alert("Failed to update profile");
+  }
+};
 
   return (
     <ScrollView
@@ -70,10 +208,118 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Avatar Section */}
       <View style={styles.avatarSection}>
-        <Pressable onPress={pickImage} style={styles.avatarWrapper}>
-          {image ? (
-            <Image source={{ uri: image }} style={styles.avatarImage} />
-          ) : (
+        <View style={styles.avatarWrapper}>
+              {Platform.OS === "web" && (
+      <input
+        type="file"
+        accept="image/*"
+        onChange={async (e: any) => {
+        try {
+          const selectedFile = e.target.files[0];
+
+          if (!selectedFile) return;
+
+          let finalFile = selectedFile;
+
+          if (selectedFile.size > MAX_SIZE) {
+            finalFile = await compressWebImage(selectedFile);
+
+            if (finalFile.size > MAX_SIZE) {
+              alert("Unable to compress image below 2MB");
+              return;
+            }
+          }
+
+        const localUrl = URL.createObjectURL(finalFile);
+
+        setPreviewUrl(localUrl);
+
+        setImage({
+          file: finalFile,
+          uri: localUrl,
+          name: finalFile.name,
+          type: finalFile.type,
+        });
+
+        } catch (error) {
+          console.log("Web compression error:", error);
+          alert("Failed to process image");
+        }
+      }}
+        style={{
+          position: "absolute",
+          width: "100%",
+          height: "100%",
+          opacity: 0,
+          cursor: "pointer",
+          zIndex: 999,
+        }}
+      />
+    )}
+        {Platform.OS !== "web" && (
+          <Pressable
+            onPress={async () => {
+              try {
+                const result = await launchImageLibrary({
+                  mediaType: "photo",
+                  quality: 0.7,
+                });
+
+                if (result.didCancel) return;
+
+                if (!result.assets || result.assets.length === 0) {
+                  return;
+                }
+            
+                 const asset = result.assets[0];
+
+              let finalImage = {
+                uri: asset.uri,
+                name: asset.fileName || "profile.jpg",
+                type: asset.type || "image/jpeg",
+              };
+
+              if ((asset.fileSize || 0) > MAX_SIZE) {
+                finalImage = await compressMobileImage(asset);
+              }
+
+              if (!finalImage?.uri) {
+                alert("Failed to compress image");
+                return;
+              } 
+              {
+              alert("Failed to compress image");
+              return;
+            }
+
+              setImage(finalImage);
+                  
+              } catch (error) {
+                console.log("Image pick error:", error);
+              }
+            }}
+            style={{
+              position: "absolute",
+              width: "100%",
+              height: "100%",
+              zIndex: 998,
+            }}
+          />
+        )}
+ 
+      
+        {image?.uri || user?.profile_image_path ? (
+              <Image
+                source={{
+                  uri:
+                      image?.uri ||
+                      (user?.profile_image_path
+                        ? `${FILE_BASE_URL}${user.profile_image_path}`
+                        : undefined)
+                }}
+                style={styles.avatarImage}
+              />
+            ) : (
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarText}>
                 {(user?.name || "U")[0].toUpperCase()}
@@ -98,11 +344,11 @@ export default function ProfileScreen({ navigation }) {
               />
             </Svg>
           </View>
-        </Pressable>
         <Text style={styles.avatarName}>{user?.name || "User"}</Text>
         <Text style={styles.avatarRole}>
           {user?.role?.replace("_", " ").toUpperCase() || "Member"}
         </Text>
+      </View>
       </View>
 
       {/* Info Card */}
@@ -268,6 +514,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
+    resizeMode: "cover",
   },
 
   avatarText: {
