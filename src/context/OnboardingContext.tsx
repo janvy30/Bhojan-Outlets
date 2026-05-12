@@ -144,8 +144,10 @@ export const OnboardingProvider = ({ children }: any) => {
   });
 
   const [errors, setErrors] = useState<any>({});
+  const [selectedCountry, setSelectedCountry] = useState<any>(null);
 
   const [duplicateInfo, setDuplicateInfo] = useState<any>(null);
+  
 
   // UPDATE FIELD (SMART HANDLING)
   const updateField = (key: string, value: any) => {
@@ -423,6 +425,8 @@ const primaryPhoneError = validatePhone(form.mobile_primary);
         errors,
         setErrors,
         validate,
+        selectedCountry,
+        setSelectedCountry,
       }}
     >
       {children}

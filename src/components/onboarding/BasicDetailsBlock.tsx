@@ -18,7 +18,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.restaurant_brand_name}
         onChange={(v: string) =>
-          updateField("restaurant_brand_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
+          updateField("restaurant_brand_name", v.slice(0, 100))
         }
         error={errors.restaurant_brand_name}
         editable={mode !== "view"}
@@ -29,8 +29,8 @@ export default function BasicDetailsBlock({ mode }: any) {
         label="Legal Business Name"
         required
         value={form.legal_business_name}
-       onChange={(v: string) =>
-          updateField("legal_business_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))
+        onChange={(v: string) =>
+          updateField("legal_business_name", v.slice(0, 100))
         }
         error={errors.legal_business_name}
         editable={mode !== "view"}
@@ -107,7 +107,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.email_primary}
        onChange={(v: string) => {
-          const clean = v.slice(0, 25);
+          const clean = v.slice(0, 50);
           updateField("email_primary", clean);
 
           if (!form.admin_email_manual) {
@@ -134,7 +134,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         label="Secondary Email"
         value={form.email_secondary}
        onChange={(v: string) =>
-          updateField("email_secondary", v.slice(0, 25))
+          updateField("email_secondary", v.slice(0, 50))
         }
         error={errors.email_secondary}
         editable={mode !== "view"}

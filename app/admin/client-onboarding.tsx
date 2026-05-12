@@ -156,25 +156,26 @@ function OnboardingScreen({ navigation, route }: any) {
       title: "Subscription",
       component: <SubscriptionBillingBlock />,
       fields: [
-        "plan_id", "billing_cycle", "base_price", "final_price", "discount_percentage",
-        "subscription_start_date", "subscription_end_date", "payment_status",
-        "payment_mode", "payment_ref_number", "invoice_generation_required",
+        "plan_id",
+        "billing_cycle",
+        "base_price",
+        "final_price",
+        "discount_percentage",
+        "subscription_start_date",
+        "subscription_end_date",
+        "payment_status",
       ],
     },
     {
       title: "Outlet Config",
       component: <OutletConfigBlock />,
       fields: [
-        "max_outlets_allowed", "outlet_type", "seating_enabled",
-        "table_management_enabled", "number_of_tables", "floors_enabled", "kds_required",
       ],
     },
     {
       title: "Business & Tax",
       component: <BusinessTaxBlock />,
       fields: [
-        "gst_number", "pan_number", "fssai_license_number",
-        "billing_name", "gst_percentage", "service_charge_percentage",
       ],
     },
     {
@@ -186,19 +187,17 @@ function OnboardingScreen({ navigation, route }: any) {
       title: "Branding",
       component: <BrandingCustomizationBlock />,
       fields: [
-        "restaurant_logo", "brand_color", "invoice_header_file",
-        "invoice_footer_file", "terms_conditions_text", "support_contact_number",
       ],
     },
     {
       title: "Compliance",
       component: <ComplianceAgreementsBlock />,
-      fields: ["agreement_accepted", "acceptance_date", "kyc_documents"],
+      fields: [],
     },
     {
       title: "Admin Tracking",
       component: <AdminTrackingBlock />,
-      fields: ["onboarding_status", "internal_notes","login_method"],
+      fields: ["onboarding_status", "login_method"],
     },
     {
       title: "Future Enhancements",
@@ -214,6 +213,46 @@ function OnboardingScreen({ navigation, route }: any) {
     if (!section.fields) return false;
     return section.fields.some((field: string) => errors[field]);
   };
+
+  const isSectionComplete = (section: any) => {
+
+  if (!section.fields) return true;
+
+  return section.fields.every((field: string) => {
+
+    const value = form[field];
+
+    // field has validation error
+    if (errors[field]) {
+      return false;
+    }
+
+    // arrays
+    if (Array.isArray(value)) {
+      return value.length > 0;
+    }
+
+    // required booleans
+    if (
+      field === "agreement_accepted" ||
+      field === "role_assignment_enabled" ||
+      field === "invoice_generation_required" ||
+      field === "seating_enabled" ||
+      field === "table_management_enabled" ||
+      field === "floors_enabled" ||
+      field === "kds_required"
+    ) {
+      return value === "Yes" || value === "No";
+    }
+
+    // normal required fields
+    return (
+      value !== undefined &&
+      value !== null &&
+      String(value).trim() !== ""
+    );
+  });
+};
 
   useEffect(() => {
     const loadDraft = async () => {
@@ -665,7 +704,10 @@ function OnboardingScreen({ navigation, route }: any) {
           >
             {React.cloneElement(sec.component, { mode })}
 
-            {mode !== "view" && activeSection === index && index < sections.length - 1 && (
+            {mode !== "view" &&
+              activeSection === index &&
+              index < sections.length - 1 &&
+              isSectionComplete(sec) && (
               <Pressable
                 style={[styles.nextButton, isSmallPhone && styles.nextButtonSmall]}
                 onPress={() => setActiveSection(index + 1)}

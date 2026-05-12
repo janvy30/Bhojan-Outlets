@@ -15,6 +15,8 @@ import BASE_URL from "../../src/config/api";
 import ProfileDropdown from "@/components/common/ProfileDropdown";
 
 import ForceOnboardingModal from "../../src/components/onboarding/ForceOnboardingModal";
+import { OnboardingProvider } from "../../src/context/OnboardingContext";
+import { OverlayProvider } from "../../src/context/OverlayProvider";
 
 export default function StoreKeeperDashboard({ navigation }) {
 
@@ -266,15 +268,19 @@ const updateOnboarding = async (
   return (
   <>
 
-    <ForceOnboardingModal
-      visible={showOnboarding}
-      phoneVerified={phoneVerified}
-      emailVerified={emailVerified}
-      passwordChanged={passwordChanged}
-      onVerifyPhone={handleVerifyPhone}
-      onVerifyEmail={handleVerifyEmail}
-      onChangePassword={handleChangePassword}
-    />
+    <OverlayProvider>
+
+    <OnboardingProvider>
+
+      <ForceOnboardingModal
+        visible={showOnboarding}
+        phoneVerified={phoneVerified}
+        emailVerified={emailVerified}
+        passwordChanged={passwordChanged}
+        onVerifyPhone={handleVerifyPhone}
+        onVerifyEmail={handleVerifyEmail}
+        onChangePassword={handleChangePassword}
+      />
 
     <View style={{ flex: 1 }}>
 
@@ -389,7 +395,11 @@ const updateOnboarding = async (
 
       </Animated.View>
     </View>
+    </OnboardingProvider>
+
+    </OverlayProvider>
     </>
+    
   );
 }
 

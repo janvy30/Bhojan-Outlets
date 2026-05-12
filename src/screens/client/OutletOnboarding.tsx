@@ -997,7 +997,7 @@ return (
               required
               value={form.restaurant_brand_name}
               onChange={(v: string) => {
-                updateField("restaurant_brand_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50));
+                updateField("restaurant_brand_name", v.slice(0, 50));
                 setDupErrors((prev) => ({ ...prev, restaurant_brand_name: "" }));
               }}
               onBlur={checkBrandNameOnBlur}
@@ -1008,7 +1008,7 @@ return (
               label="Legal Business Name"
               value={form.legal_business_name}
               required
-              onChange={(v: string) => updateField("legal_business_name", v.replace(/[^a-zA-Z\s]/g, "").slice(0, 50))}
+              onChange={(v: string) => updateField("legal_business_name", v.slice(0, 50))}
               error={errors.legal_business_name}
               editable={!viewOnly}
             />

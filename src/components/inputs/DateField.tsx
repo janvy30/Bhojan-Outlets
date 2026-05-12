@@ -16,9 +16,25 @@ export default function DateField({
   required,
   disabled = false,
 }: any) {
+
   const [show, setShow] = useState(false);
 
-  // ✅ SAFE DEFAULT INIT
+  // FORMAT → DD-MMM-YYYY
+  const formatDate = (date: string) => {
+    const d = new Date(date);
+
+    const day = String(d.getDate()).padStart(2, "0");
+
+    const month = d.toLocaleString("en-US", {
+      month: "short",
+    });
+
+    const year = d.getFullYear();
+
+    return `${day}-${month}-${year}`;
+  };
+
+  // SAFE DEFAULT INIT
   useEffect(() => {
     if (!value && !disabled) {
       onChange(new Date().toISOString());
@@ -27,16 +43,19 @@ export default function DateField({
 
   // ================= WEB =================
   if (Platform.OS === "web") {
-    return (
-      <View style={styles.container}>
-        
-        {/* LABEL */}
-        <Text style={styles.label}>
-          {label}
-          {required ? <Text> *</Text> : null}
-        </Text>
+  return (
+    <View style={styles.container}>
 
-        {/* INPUT */}
+      {/* LABEL */}
+      <Text style={styles.label}>
+        {label}
+        {required ? <Text> *</Text> : null}
+      </Text>
+
+      {/* DATE WRAPPER */}
+      <View style={{ position: "relative" }}>
+
+        {/* REAL PICKER */}
         <input
           type="date"
           value={
@@ -47,31 +66,63 @@ export default function DateField({
           onChange={
             disabled
               ? undefined
-              : (e) =>
-                  onChange(
-                    new Date(e.target.value).toISOString()
-                  )
+              : (e) => {
+
+                  const raw = e.target.value;
+
+                  const parsed = new Date(raw);
+
+                  if (isNaN(parsed.getTime())) {
+                    return;
+                  }
+
+                  onChange(parsed.toISOString());
+                }
           }
           disabled={disabled}
           style={{
-            ...styles.webInput,
-            ...(disabled ? { backgroundColor: "#f3f4f6" } : {}),
+            width: "100%",
+            padding: "12px",
+            borderRadius: "8px",
+            border: "1px solid #ccc",
+            backgroundColor: disabled ? "#f3f4f6" : "#fff",
+            fontSize: "16px",
+            color: "transparent",
+            caretColor: "transparent",
           }}
         />
 
-        {/* ERROR */}
-        {error ? (
-          <Text style={styles.error}>{error}</Text>
-        ) : null}
+        {/* FORMATTED OVERLAY */}
+        <Text
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 12,
+            top: 13,
+            color: "#111",
+            fontSize: 16,
+          }}
+        >
+          {value
+            ? formatDate(value)
+            : "Select date"}
+        </Text>
 
       </View>
-    );
-  }
+
+      {/* ERROR */}
+      {error ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : null}
+
+    </View>
+  );
+}
 
   // ================= MOBILE =================
   return (
     <View style={styles.container}>
-      
+
       {/* LABEL */}
       <Text style={styles.label}>
         {label}
@@ -88,7 +139,7 @@ export default function DateField({
       >
         <Text>
           {value
-            ? new Date(value).toLocaleDateString()
+            ? formatDate(value)
             : "Select date"}
         </Text>
       </Pressable>
@@ -136,18 +187,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     backgroundColor: "#fff",
+    minHeight: 48,
+    justifyContent: "center",
   },
 
   disabled: {
     backgroundColor: "#f3f4f6",
     opacity: 0.6,
-  },
-
-  webInput: {
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#ccc",
   },
 
   error: {

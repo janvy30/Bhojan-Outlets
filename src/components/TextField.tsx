@@ -7,6 +7,8 @@ export default function TextField({
   onChange,
   error,
   editable = true,
+  secureTextEntry = false,
+  autoComplete = "off",
 }: any) {
   return (
     <View style={styles.container}>
@@ -22,6 +24,11 @@ export default function TextField({
         value={value || ""}               // prevent uncontrolled warning
         editable={editable}
         onChangeText={onChange}
+        secureTextEntry={secureTextEntry}
+        autoComplete={autoComplete}
+        textContentType="none"
+        importantForAutofill="no"
+        autoCorrect={false}
         style={[
           styles.input,
           error ? styles.inputError : null,

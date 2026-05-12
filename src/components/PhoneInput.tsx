@@ -9,13 +9,8 @@ import {
 } from "react-native";
 import { useState, useRef, useEffect } from "react";
 import { useOverlay } from "../context/OverlayProvider";
+import { useOnboarding } from "../context/OnboardingContext";
 import { COUNTRIES } from "../constants/countries";
-
-/* DEFAULT INDIA */
-const DEFAULT_COUNTRY =
-  COUNTRIES.find((c) => c.code === "IN") ||
-  COUNTRIES.find((c) => c.dial === "+91") ||
-  COUNTRIES[0];
 
 export default function PhoneInput({
   label,
@@ -27,32 +22,53 @@ export default function PhoneInput({
   ...rest
 }: any) {
   const { setOverlay } = useOverlay();
+
   const ref = useRef<any>(null);
 
-  const [selected, setSelected] = useState(DEFAULT_COUNTRY);
+  let onboardingContext: any = null;
+
+  try {
+    onboardingContext = useOnboarding();
+  } catch {
+    onboardingContext = null;
+  }
+
+  const [localSelected, setLocalSelected] = useState<any>(null);
+
+  const selected =
+    onboardingContext?.selectedCountry ??
+    localSelected;
+
+  const setSelected =
+    onboardingContext?.setSelectedCountry ||
+    setLocalSelected;
 
   /* SYNC VALUE */
   useEffect(() => {
-    if (!value) {
-      setSelected(DEFAULT_COUNTRY);
-      return;
-    }
+    if (!value) return;
 
     const found = COUNTRIES.find((c) =>
       value.startsWith(c.dial)
     );
 
-    if (found) setSelected(found);
+    if (found) {
+      setSelected(found);
+    }
   }, [value]);
 
-  const number = value ? value.replace(selected.dial, "") : "";
+  const number =
+    value && selected
+      ? value.replace(selected.dial, "")
+      : "";
 
   const isValidLength =
+    selected &&
     number.length >= selected.minLength &&
     number.length <= selected.maxLength;
 
   const handleNumberChange = (num: string) => {
     if (!editable) return;
+    if (!selected) return;
 
     let clean = num.replace(/[^0-9]/g, "");
 
@@ -86,7 +102,13 @@ export default function PhoneInput({
         height={height}
         onSelect={(item: any) => {
           setSelected(item);
-          onChange(item.dial, item);
+
+          const currentNumber = value
+            ? value.replace(/^\+\d+/, "")
+            : "";
+
+          onChange(item.dial + currentNumber, item);
+
           setOverlay(null);
         }}
         close={() => setOverlay(null)}
@@ -121,7 +143,7 @@ export default function PhoneInput({
           ]}
           onPress={editable ? openDropdown : undefined}
         >
-          <Text>{selected.dial}</Text>
+          <Text>{selected ? selected.dial : "Select"}</Text>
         </Pressable>
 
        <TextInput
@@ -132,7 +154,7 @@ export default function PhoneInput({
   style={styles.input}
 placeholder="Enter phone number"
   
-  maxLength={selected.maxLength}
+  maxLength={selected?.maxLength}
   returnKeyType="done"
   onSubmitEditing={rest?.onSubmitEditing}
 />
@@ -145,7 +167,7 @@ placeholder="Enter phone number"
 
       {/* VALIDATION */}
 {/* DIGIT HINT */}
-{required && !error ? (
+{required && !error && selected ? (
   <Text style={styles.helperText}>
     {selected.minLength === selected.maxLength
       ? `Enter ${selected.minLength} digit number`

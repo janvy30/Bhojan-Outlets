@@ -69,7 +69,7 @@ export default function AdminBlock({ mode }: any) {
         required
         value={form.admin_email}
         onChange={(v: string) => {
-          const clean = v.slice(0, 25);
+          const clean = v.slice(0, 50);
           updateField("admin_email", clean);
 
           if (!form.admin_email_manual) {
@@ -120,6 +120,7 @@ export default function AdminBlock({ mode }: any) {
         error={isPasswordEditable ? errors.admin_password : undefined}
         editable={isPasswordEditable}
         secureTextEntry={isPasswordEditable} // mask chars while typing in create
+        autoComplete="new-password"
       />
 
       {/* ── Date of Joining ── */}
