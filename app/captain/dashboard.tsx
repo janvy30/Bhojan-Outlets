@@ -30,6 +30,7 @@ export default function CaptainDashboard({ navigation }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const [restaurantName, setRestaurantName] = useState("");
+  const [username, setUsername] = useState("");
   const [roleName, setRoleName] = useState("");
   const [showOnboarding, setShowOnboarding] =
     useState(false);
