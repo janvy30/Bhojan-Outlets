@@ -18,7 +18,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.restaurant_brand_name}
         onChange={(v: string) =>
-          updateField("restaurant_brand_name", v.slice(0, 100))
+          updateField("restaurant_brand_name", v.slice(0, 50))
         }
         error={errors.restaurant_brand_name}
         editable={mode !== "view"}
@@ -30,7 +30,7 @@ export default function BasicDetailsBlock({ mode }: any) {
         required
         value={form.legal_business_name}
         onChange={(v: string) =>
-          updateField("legal_business_name", v.slice(0, 100))
+          updateField("legal_business_name", v.slice(0, 50))
         }
         error={errors.legal_business_name}
         editable={mode !== "view"}
