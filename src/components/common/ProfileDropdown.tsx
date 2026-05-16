@@ -237,11 +237,13 @@ export default function ProfileDropdown() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: "relative",
-    zIndex: 9999,
-    overflow: "visible",
-  },
+ wrapper: {
+  position: "relative",
+  zIndex: 10000,
+  overflow: "visible",
+  alignSelf: "flex-end",
+  flexShrink: 0,
+},
 
   avatarRow: {
     flexDirection: "row",
@@ -269,20 +271,20 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
 
-  backdrop: {
-    position: Platform.OS === "web" ? ("fixed" as any) : "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 9998,
-  },
+ backdrop: {
+  position: Platform.OS === "web" ? ("fixed" as any) : "absolute",
+  top: -200,
+  left: -500,
+  right: -500,
+  bottom: -1000,
+  zIndex: 9998,
+},
 
-  dropdown: {
-    position: Platform.OS === "web" ? ("fixed" as any) : "absolute",
-    top: 70,
-    right: 20,
-    width: 260,
+dropdown: {
+  position: Platform.OS === "web" ? ("fixed" as any) : "absolute",
+  top: 50,
+  right: 0,
+  width: 240,
     backgroundColor: "#fff",
     borderRadius: 12,
     zIndex: 999999,

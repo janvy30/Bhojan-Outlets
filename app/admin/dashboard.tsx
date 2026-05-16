@@ -109,44 +109,18 @@ const WebAdminDashboard = memo(({ navigation }: any) => {
           {/* ── Dashboard header area ── */}
           {isMobile ? (
             // MOBILE: title + compact action buttons
-            <View style={[styles.mobileTitleRow, isSmallPhone && styles.mobileTitleRowSmall]}>
-              <View style={styles.mobileTitleText}>
-                <Text style={[styles.webTitle, isSmallPhone && styles.webTitleSmall]}>
-                  Dashboard
-                </Text>
-                {!isSmallPhone && (
-                  <Text style={styles.webIntro}>
-                    Overview of clients, payments, and onboarding progress.
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.mobileActionCol}>
-                <Pressable
-                  style={[styles.mobileIconBtn, isSmallPhone && styles.mobileIconBtnSmall]}
-                  onPress={() => setColumnModalOpen(true)}
-                >
-                  <IconColumns size={isSmallPhone ? 13 : 14} color="#334155" />
-                  <Text style={[styles.mobileIconBtnText, isSmallPhone && styles.mobileIconBtnTextSmall]}>
-                    {isSmallPhone ? "Cols" : "Columns"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.mobileIconBtn,
-                    styles.mobileIconBtnPrimary,
-                    isSmallPhone && styles.mobileIconBtnSmall,
-                  ]}
-                  onPress={handleAddClient}
-                >
-                  <IconPlus size={isSmallPhone ? 13 : 14} color="#fff" />
-                  <Text style={[styles.mobileIconBtnText, styles.mobileIconBtnTextPrimary, isSmallPhone && styles.mobileIconBtnTextSmall]}>
-                    {isSmallPhone ? "Add" : "Add Client"}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
+         <View style={[styles.mobileTitleRow, isSmallPhone && styles.mobileTitleRowSmall]}>
+  <View style={styles.mobileTitleText}>
+    <Text style={[styles.webTitle, isSmallPhone && styles.webTitleSmall]}>
+      Dashboard
+    </Text>
+    {!isSmallPhone && (
+      <Text style={styles.webIntro}>
+        Overview of clients, payments, and onboarding progress.
+      </Text>
+    )}
+  </View>
+</View>
           ) : (
             // DESKTOP / TABLET: full header row
             <View style={[styles.webHeader, isTablet && styles.webHeaderTablet]}>
@@ -157,16 +131,18 @@ const WebAdminDashboard = memo(({ navigation }: any) => {
                 </Text>
               </View>
               <View style={styles.desktopActionRow}>
-                <Pressable
-                  style={styles.secondaryBtn}
-                  onPress={() => setColumnModalOpen(true)}
-                >
-                  <Text style={styles.secondaryBtnText}>Customize Columns</Text>
-                </Pressable>
-                <Pressable style={styles.addClientBtn} onPress={handleAddClient}>
-                  <Text style={styles.addClientText}>Add New Client</Text>
-                </Pressable>
-              </View>
+  {!isTablet && (
+    <Pressable
+      style={styles.secondaryBtn}
+      onPress={() => setColumnModalOpen(true)}
+    >
+      <Text style={styles.secondaryBtnText}>Customize Columns</Text>
+    </Pressable>
+  )}
+  <Pressable style={styles.addClientBtn} onPress={handleAddClient}>
+    <Text style={styles.addClientText}>Add New Client</Text>
+  </Pressable>
+</View>
             </View>
           )}
 
@@ -198,7 +174,19 @@ const WebAdminDashboard = memo(({ navigation }: any) => {
           </View>
 
           {/* ── Clients table ── */}
-          <View style={[styles.clientsPanel, isSmallPhone && styles.clientsPanelSmall]}>
+{/* ── Add New Client button (mobile only) ── */}
+{isMobile && !isTablet && (
+  <Pressable
+    style={[styles.addClientBtnFull, isSmallPhone && styles.addClientBtnFullSmall]}
+    onPress={handleAddClient}
+  >
+    <IconPlus size={15} color="#fff" />
+    <Text style={styles.addClientBtnFullText}>Add New Client</Text>
+  </Pressable>
+)}
+
+{/* ── Clients table ── */}
+<View style={[styles.clientsPanel, isSmallPhone && styles.clientsPanelSmall]}>
             <Text style={[styles.panelTitle, isSmallPhone && styles.panelTitleSmall]}>
               All Clients
             </Text>
@@ -291,19 +279,25 @@ const NativeDashboardContent = memo(({ navigation }: any) => {
     );
   }
 
-  return (
-    <View style={styles.container}>
-      <DashboardHeader navigation={navigation} onCustomize={openColumnModal} />
-      <View style={styles.grid}>
-        <StatCard title="Total Clients" value={data?.totalClients || 0} subtitle={`${data?.activeClients || 0} Active`} highlight="success" />
-        <StatCard title="Payment Overdue" value={data?.overduePayments || 0} subtitle="Requires attention" highlight="danger" />
-        <StatCard title="Total Outlets" value={data?.totalOutlets || 0} subtitle="Across all clients" />
-        <StatCard title="Paid This Month" value={data?.paidThisMonth || 0} subtitle={`${data?.dueThisMonth || 0} Due`} highlight="success" />
-      </View>
-      <ClientTable data={clients} onInfoPress={handleInfoPress} />
-      <ColumnSelectorModal visible={columnModalOpen} onClose={closeColumnModal} />
+ return (
+  <ScrollView style={styles.nativeScroll} contentContainerStyle={styles.nativeScrollContent}>
+    <DashboardHeader navigation={navigation} />
+    <View style={styles.grid}>
+      <StatCard title="Total Clients" value={data?.totalClients || 0} subtitle={`${data?.activeClients || 0} Active`} highlight="success" />
+      <StatCard title="Payment Overdue" value={data?.overduePayments || 0} subtitle="Requires attention" highlight="danger" />
+      <StatCard title="Total Outlets" value={data?.totalOutlets || 0} subtitle="Across all clients" />
+      <StatCard title="Paid This Month" value={data?.paidThisMonth || 0} subtitle={`${data?.dueThisMonth || 0} Due`} highlight="success" />
     </View>
-  );
+    <Pressable
+      style={styles.addClientBtnFull}
+      onPress={() => navigation.navigate("ClientOnboarding")}
+    >
+      <IconPlus size={15} color="#fff" />
+      <Text style={styles.addClientBtnFullText}>Add New Client</Text>
+    </Pressable>
+    <ClientTable data={clients} onInfoPress={handleInfoPress} />
+  </ScrollView>
+);
 });
 
 function AdminDashboard({ navigation }: any) {
@@ -463,6 +457,9 @@ const styles = StyleSheet.create({
     color: "#fff",
   },
 
+  nativeScroll: { flex: 1 },
+nativeScrollContent: { padding: 16, paddingBottom: 32 },
+
   // ── Shared ──────────────────────────────────────────────────────────────────
   webTitle: {
     fontSize: 28,
@@ -491,6 +488,27 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     marginHorizontal: -4,
   },
+
+  addClientBtnFull: {
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  backgroundColor: "#2563EB",
+  paddingVertical: 14,
+  borderRadius: 12,
+  marginBottom: 18,
+},
+addClientBtnFullSmall: {
+  paddingVertical: 11,
+  borderRadius: 10,
+  marginBottom: 14,
+},
+addClientBtnFullText: {
+  color: "#fff",
+  fontWeight: "700",
+  fontSize: 15,
+},
 
   clientsPanel: {
     backgroundColor: "#f8fafc",

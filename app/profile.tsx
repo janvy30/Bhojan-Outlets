@@ -6,6 +6,7 @@ import {
   Image,
   ScrollView,
   Platform,
+  Modal,
 } from "react-native";
 import { useState, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -15,8 +16,6 @@ import Svg, { Path } from "react-native-svg";
 import api from "../src/services/api";
 import BASE_URL from "../src/config/api";
 import ImageResizer from "react-native-image-resizer";
-
-
 
 
 const compressWebImage = (file: File): Promise<File> => {
@@ -33,32 +32,19 @@ const compressWebImage = (file: File): Promise<File> => {
     img.onload = () => {
       const canvas = document.createElement("canvas");
 
-   const MAX_WIDTH = 800;
+      const MAX_WIDTH = 800;
 
-const finalWidth =
-  img.width > MAX_WIDTH
-    ? MAX_WIDTH
-    : img.width;
+      const finalWidth = img.width > MAX_WIDTH ? MAX_WIDTH : img.width;
 
-const scaleSize =
-  img.width > 0
-    ? finalWidth / img.width
-    : 1;
+      const scaleSize = img.width > 0 ? finalWidth / img.width : 1;
 
-canvas.width = finalWidth;
+      canvas.width = finalWidth;
 
-canvas.height =
-  Math.max(1, img.height * scaleSize);
+      canvas.height = Math.max(1, img.height * scaleSize);
 
       const ctx = canvas.getContext("2d");
 
-      ctx?.drawImage(
-        img,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
+      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       canvas.toBlob(
         (blob) => {
@@ -67,13 +53,9 @@ canvas.height =
             return;
           }
 
-          const compressedFile = new File(
-            [blob],
-            file.name,
-            {
-              type: "image/jpeg",
-            }
-          );
+          const compressedFile = new File([blob], file.name, {
+            type: "image/jpeg",
+          });
 
           resolve(compressedFile);
         },
@@ -88,7 +70,6 @@ canvas.height =
 
 
 const FILE_BASE_URL = BASE_URL.replace("/api", "");
-
 
 const MAX_SIZE = 2 * 1024 * 1024;
 
@@ -117,69 +98,67 @@ export default function ProfileScreen({ navigation }) {
   const { user, setUser } = useAuth();
 
   const [image, setImage] = useState<any>(null);
-const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [successModal, setSuccessModal] = useState(false);
+  const [errorModal, setErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-useEffect(() => {
-  return () => {
-   if (Platform.OS === "web" && previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-  }
-  };
-}, [previewUrl]);
-const handleSaveProfile = async () => {
-  try {
-    if (!image) {
-      alert("Please select profile image");
-      return;
-    }
+  useEffect(() => {
+    return () => {
+      if (Platform.OS === "web" && previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
-    const formData = new FormData();
+  const handleSaveProfile = async () => {
+    try {
+      if (!image) {
+        setErrorMessage("Please select a profile image");
+        setErrorModal(true);
+        return;
+      }
 
-   if (Platform.OS === "web") {
-      formData.append("profile_image", image.file);
-    } else {
-      formData.append("profile_image", {
-        uri: image.uri,
-        name: image.name,
-        type: image.type,
-      } as any);
-    }
+      const formData = new FormData();
 
-    formData.append("user_id", user?.id);
-    formData.append("role", user?.role);
+      if (Platform.OS === "web") {
+        formData.append("profile_image", image.file);
+      } else {
+        formData.append("profile_image", {
+          uri: image.uri,
+          name: image.name,
+          type: image.type,
+        } as any);
+      }
 
-    const response = await api.post(
-      "/profile/upload-image",
-      formData,
-      {
+      formData.append("user_id", user?.id);
+      formData.append("role", user?.role);
+
+      const response = await api.post("/profile/upload-image", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
           "x-user-id": user?.id,
         },
-      }
-    );
+      });
 
-    console.log("UPLOAD SUCCESS:", response.data);
+      console.log("UPLOAD SUCCESS:", response.data);
 
-    const updatedUser = {
-  ...user,
-  profile_image_path: response.data.profile_image_path,
-};
+      const updatedUser = {
+        ...user,
+        profile_image_path: response.data.profile_image_path,
+      };
 
-await AsyncStorage.setItem(
-  "user",
-  JSON.stringify(updatedUser)
-);
+      await AsyncStorage.setItem("user", JSON.stringify(updatedUser));
 
-setUser(updatedUser);
+      setUser(updatedUser);
 
-    alert("Profile updated successfully");
-
-  } catch (error: any) {
-    console.log("Save error:", error?.response?.data || error.message);
-    alert("Failed to update profile");
-  }
-};
+      setSuccessModal(true);
+    } catch (error: any) {
+      console.log("Save error:", error?.response?.data || error.message);
+      setErrorMessage("Failed to update profile. Please try again.");
+      setErrorModal(true);
+    }
+  };
 
   return (
     <ScrollView
@@ -189,7 +168,10 @@ setUser(updatedUser);
     >
       {/* Header */}
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
             <Path
               d="M15 18l-6-6 6-6"
@@ -209,117 +191,113 @@ setUser(updatedUser);
       {/* Avatar Section */}
       <View style={styles.avatarSection}>
         <View style={styles.avatarWrapper}>
-              {Platform.OS === "web" && (
-      <input
-        type="file"
-        accept="image/*"
-        onChange={async (e: any) => {
-        try {
-          const selectedFile = e.target.files[0];
+          {Platform.OS === "web" && (
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e: any) => {
+                try {
+                  const selectedFile = e.target.files[0];
 
-          if (!selectedFile) return;
+                  if (!selectedFile) return;
 
-          let finalFile = selectedFile;
+                  let finalFile = selectedFile;
 
-          if (selectedFile.size > MAX_SIZE) {
-            finalFile = await compressWebImage(selectedFile);
+                  if (selectedFile.size > MAX_SIZE) {
+                    finalFile = await compressWebImage(selectedFile);
 
-            if (finalFile.size > MAX_SIZE) {
-              alert("Unable to compress image below 2MB");
-              return;
-            }
-          }
+                    if (finalFile.size > MAX_SIZE) {
+                      setErrorMessage("Unable to compress image below 2MB");
+                      setErrorModal(true);
+                      return;
+                    }
+                  }
 
-        const localUrl = URL.createObjectURL(finalFile);
+                  const localUrl = URL.createObjectURL(finalFile);
 
-        setPreviewUrl(localUrl);
+                  setPreviewUrl(localUrl);
 
-        setImage({
-          file: finalFile,
-          uri: localUrl,
-          name: finalFile.name,
-          type: finalFile.type,
-        });
-
-        } catch (error) {
-          console.log("Web compression error:", error);
-          alert("Failed to process image");
-        }
-      }}
-        style={{
-          position: "absolute",
-          width: "100%",
-          height: "100%",
-          opacity: 0,
-          cursor: "pointer",
-          zIndex: 999,
-        }}
-      />
-    )}
-        {Platform.OS !== "web" && (
-          <Pressable
-            onPress={async () => {
-              try {
-                const result = await launchImageLibrary({
-                  mediaType: "photo",
-                  quality: 0.7,
-                });
-
-                if (result.didCancel) return;
-
-                if (!result.assets || result.assets.length === 0) {
-                  return;
+                  setImage({
+                    file: finalFile,
+                    uri: localUrl,
+                    name: finalFile.name,
+                    type: finalFile.type,
+                  });
+                } catch (error) {
+                  console.log("Web compression error:", error);
+                  setErrorMessage("Failed to process image");
+                  setErrorModal(true);
                 }
-            
-                 const asset = result.assets[0];
+              }}
+              style={{
+                position: "absolute",
+                width: "100%",
+                height: "100%",
+                opacity: 0,
+                cursor: "pointer",
+                zIndex: 999,
+              }}
+            />
+          )}
+          {Platform.OS !== "web" && (
+            <Pressable
+              onPress={async () => {
+                try {
+                  const result = await launchImageLibrary({
+                    mediaType: "photo",
+                    quality: 0.7,
+                  });
 
-              let finalImage = {
-                uri: asset.uri,
-                name: asset.fileName || "profile.jpg",
-                type: asset.type || "image/jpeg",
-              };
+                  if (result.didCancel) return;
 
-              if ((asset.fileSize || 0) > MAX_SIZE) {
-                finalImage = await compressMobileImage(asset);
-              }
+                  if (!result.assets || result.assets.length === 0) {
+                    return;
+                  }
 
-              if (!finalImage?.uri) {
-                alert("Failed to compress image");
-                return;
-              } 
-              {
-              alert("Failed to compress image");
-              return;
-            }
+                  const asset = result.assets[0];
 
-              setImage(finalImage);
-                  
-              } catch (error) {
-                console.log("Image pick error:", error);
-              }
-            }}
-            style={{
-              position: "absolute",
-              width: "100%",
-              height: "100%",
-              zIndex: 998,
-            }}
-          />
-        )}
- 
-      
-        {image?.uri || user?.profile_image_path ? (
-              <Image
-                source={{
-                  uri:
-                      image?.uri ||
-                      (user?.profile_image_path
-                        ? `${FILE_BASE_URL}${user.profile_image_path}`
-                        : undefined)
-                }}
-                style={styles.avatarImage}
-              />
-            ) : (
+                  let finalImage = {
+                    uri: asset.uri,
+                    name: asset.fileName || "profile.jpg",
+                    type: asset.type || "image/jpeg",
+                  };
+
+                  if ((asset.fileSize || 0) > MAX_SIZE) {
+                    finalImage = await compressMobileImage(asset);
+                  }
+
+                  if (!finalImage?.uri) {
+                    setErrorMessage("Failed to compress image");
+                    setErrorModal(true);
+                    return;
+                  }
+
+                  setImage(finalImage);
+                } catch (error) {
+                  console.log("Image pick error:", error);
+                }
+              }}
+              style={{
+                position: "absolute",
+                width: "100%",
+                height: "100%",
+                zIndex: 998,
+              }}
+            />
+          )}
+
+          {image?.uri || user?.profile_image_path ? (
+            <Image
+              source={{
+                uri:
+                  image?.uri ||
+                  (user?.profile_image_path
+                    ? `${FILE_BASE_URL}${user.profile_image_path}`
+                    : undefined),
+              }}
+              style={styles.avatarImage}
+            />
+          ) : (
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarText}>
                 {(user?.name || "U")[0].toUpperCase()}
@@ -344,11 +322,11 @@ setUser(updatedUser);
               />
             </Svg>
           </View>
+        </View>
         <Text style={styles.avatarName}>{user?.name || "User"}</Text>
         <Text style={styles.avatarRole}>
           {user?.role?.replace("_", " ").toUpperCase() || "Member"}
         </Text>
-      </View>
       </View>
 
       {/* Info Card */}
@@ -358,7 +336,6 @@ setUser(updatedUser);
         {/* Full Name */}
         <View style={styles.fieldRow}>
           <View style={styles.fieldIcon}>
-            {/* Person / User icon */}
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"
@@ -387,7 +364,6 @@ setUser(updatedUser);
         {/* Email Address */}
         <View style={styles.fieldRow}>
           <View style={styles.fieldIcon}>
-            {/* Envelope / Mail icon */}
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
@@ -416,7 +392,6 @@ setUser(updatedUser);
         {/* Role */}
         <View style={styles.fieldRow}>
           <View style={styles.fieldIcon}>
-            {/* Shield icon */}
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
@@ -435,6 +410,75 @@ setUser(updatedUser);
           </View>
         </View>
       </View>
+
+      {/* ✅ Success Modal */}
+      <Modal
+        visible={successModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSuccessModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconCircle}>
+              <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M20 6L9 17l-5-5"
+                  stroke="#16a34a"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+            <Text style={styles.modalTitle}>Profile Updated!</Text>
+            <Text style={styles.modalSubtitle}>
+              Your profile has been updated successfully.
+            </Text>
+            <Pressable
+              style={styles.modalButton}
+              onPress={() => {
+                setSuccessModal(false);
+                navigation.goBack();
+              }}
+            >
+              <Text style={styles.modalButtonText}>Go Back</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ❌ Error Modal */}
+      <Modal
+        visible={errorModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setErrorModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconCircleError}>
+              <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M18 6L6 18M6 6l12 12"
+                  stroke="#dc2626"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+            <Text style={styles.modalTitleError}>Something went wrong</Text>
+            <Text style={styles.modalSubtitle}>{errorMessage}</Text>
+            <Pressable
+              style={styles.modalButtonError}
+              onPress={() => setErrorModal(false)}
+            >
+              <Text style={styles.modalButtonText}>Try Again</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -607,5 +651,89 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#F3F4F6",
     marginLeft: 50,
+  },
+
+  /* Modal */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  modalCard: {
+    width: 320,
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 28,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+
+  modalIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#dcfce7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 18,
+  },
+
+  modalIconCircleError: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#fee2e2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 18,
+  },
+
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#16a34a",
+    marginBottom: 8,
+  },
+
+  modalTitleError: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#dc2626",
+    marginBottom: 8,
+  },
+
+  modalSubtitle: {
+    fontSize: 14,
+    color: "#6B7280",
+    textAlign: "center",
+    marginBottom: 24,
+    lineHeight: 20,
+  },
+
+  modalButton: {
+    backgroundColor: "#16a34a",
+    paddingVertical: 13,
+    borderRadius: 10,
+    width: "100%",
+    alignItems: "center",
+  },
+
+  modalButtonError: {
+    backgroundColor: "#dc2626",
+    paddingVertical: 13,
+    borderRadius: 10,
+    width: "100%",
+    alignItems: "center",
+  },
+
+  modalButtonText: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

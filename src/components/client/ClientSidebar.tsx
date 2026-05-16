@@ -225,8 +225,11 @@ export default function ClientSidebar({ visible = true, onClose, onNavigate }: C
         >
           <View style={styles.sidebar} pointerEvents="auto">
             <View style={styles.sidebarHeader}>
-              <Text style={styles.title}>Client Portal</Text>
-            </View>
+  <Text style={styles.title}>Client Portal</Text>
+  <TouchableOpacity onPress={onClose} style={{ marginLeft: "auto" }}>
+    <Text style={{ color: "#fff", fontSize: 20 }}>✕</Text>
+  </TouchableOpacity>
+</View>
             <MenuList
               pathname={pathname}
               hoveredItem={hoveredItem}
@@ -246,7 +249,7 @@ const styles = StyleSheet.create({
     width:             SIDEBAR_WIDTH,
     height:            "100%",
     backgroundColor:   "#081f45",
-    paddingTop:        50,
+    paddingTop: Platform.OS === "ios" ? 60 : 50,
     paddingHorizontal: 20,
   },
 

@@ -140,26 +140,15 @@ export default function ClientShell({ children }: { children: ReactNode }) {
               </View>
             )}
 
+           
             {/* MOBILE DRAWER */}
-            {!isDesktop && (
-              <Modal
-                visible={drawerOpen}
-                transparent
-                animationType="slide"
-                onRequestClose={() => setDrawerOpen(false)}
-              >
-                <View style={styles.drawerOverlay}>
-                  <View style={styles.drawer}>
-                    <ClientSidebar onNavigate={closeMobileDrawer} />
-                  </View>
-
-                  <Pressable
-                    style={styles.drawerBackdrop}
-                    onPress={() => setDrawerOpen(false)}
-                  />
-                </View>
-              </Modal>
-            )}
+{!isDesktop && (
+  <ClientSidebar
+    visible={drawerOpen}
+    onClose={() => setDrawerOpen(false)}
+    onNavigate={closeMobileDrawer}
+  />
+)}
 
             {/* MAIN CONTENT */}
             <View style={styles.content} pointerEvents="box-none">
@@ -185,9 +174,9 @@ export default function ClientShell({ children }: { children: ReactNode }) {
                 </Svg>
               </TouchableOpacity>
 
-                    {/* TITLE + DROPDOWN */}
-                    <View>
-                      <Text style={styles.headerRestaurant}>
+                   {/* TITLE + DROPDOWN */}
+<View style={{ flex: 1, minWidth: 0 }}>
+  <Text style={styles.headerRestaurant}>
                         {user?.restaurant_name || "Dashboard"}
                       </Text>
 
@@ -269,21 +258,9 @@ const styles = StyleSheet.create({
     height: "100%",
   },
 
-  drawerOverlay: {
-    flex: 1,
-    flexDirection: "row",
-  },
-
-  drawer: {
-    width: SIDEBAR_WIDTH,
-    backgroundColor: "#081f45",
-    height: "100%",
-  },
-
-  drawerBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-  },
+ drawerOverlay: {},
+drawer: {},
+drawerBackdrop: {},
 
   content: {
     flex: 1,
@@ -291,34 +268,36 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
 
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderColor: "#eee",
-    backgroundColor: "#fff",
-    zIndex: 9999,
-    elevation: 9999,
-    position: "relative",
-    gap: 10,
-  },
+header: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  paddingHorizontal: 20,
+  paddingTop: 12,
+  paddingBottom: 12,
+  borderBottomWidth: 1,
+  borderColor: "#eee",
+  backgroundColor: "#fff",
+  zIndex: 10000,
+  elevation: 10000,
+  overflow: "visible",
+  gap: 10,
+},
 
-  menuBtn: {
+ menuBtn: {
   padding: 6,
   borderRadius: 6,
   backgroundColor: "#e5e7eb",
-
   zIndex: 10000,
   elevation: 10000,
+  marginTop: 2,
 },
 
-  outletPicker: {
-    marginTop: 10,
-    width: 280,
-  },
+ outletPicker: {
+  marginTop: 10,
+  width: 200,
+  maxWidth: "100%",
+},
 
   headerTitleBlock: {
     flex: 1,
@@ -337,10 +316,12 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
-  profileWrapper: {
-    zIndex: 30,
-    elevation: 30,
-  },
+profileWrapper: {
+  zIndex: 10000,
+  elevation: 10000,
+  overflow: "visible",
+  marginTop: 2,
+},
 
   pageContent: {
     flex: 1,
@@ -351,10 +332,12 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
 
-  headerLeft: {
+ headerLeft: {
   flexDirection: "row",
   alignItems: "flex-start",
   gap: 12,
+  flex: 1,
+  minWidth: 0,
 },
 
 });

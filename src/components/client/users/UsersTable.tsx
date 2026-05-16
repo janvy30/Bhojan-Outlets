@@ -15,21 +15,21 @@ const formatRole = (role: string) => {
 export default function UsersTable({
   users, refresh, search, role, status, page, itemsPerPage = 6
 }: any) {
-  const { isPhone, isSmallPhone, isTablet, isMobile } = useBreakpoint()
+  const { isPhone, isSmallPhone, isTablet, isLargeTablet } = useBreakpoint()
 
   const mappedUsers = users.map((u: any) => {
     if (!u.role_name) return null
     return {
-      id:         u.user_id,
-      name:       u.name,
-      role: formatRole(u.role_name),
-      role_id:    u.role_id,
-      phone:      u.phone,
-      email:      u.email,
-      username:   u.username,
-      status:     u.is_active ? "Active" : "Inactive",
-      dateJoined: u.date_of_joining,
-      lastActive: u.last_active,
+      id:               u.user_id,
+      name:             u.name,
+      role:             formatRole(u.role_name),
+      role_id:          u.role_id,
+      phone:            u.phone,
+      email:            u.email,
+      username:         u.username,
+      status:           u.is_active ? "Active" : "Inactive",
+      dateJoined:       u.date_of_joining,
+      lastActive:       u.last_active,
       is_guest:         u.is_guest,
       guest_role_label: u.guest_role_label,
       guest_start_at:   u.guest_start_at,
@@ -61,8 +61,8 @@ export default function UsersTable({
 
   // ── PHONE: card list ─────────────────────────────────────────────────────
   if (isPhone) {
-  return (
-    <View style={[styles.cardList, { gap: isSmallPhone ? 10 : 12, paddingBottom: 90 }]}>
+    return (
+      <View style={[styles.cardList, { gap: isSmallPhone ? 10 : 12, paddingBottom: 90 }]}>
         {paginatedUsers.map((user: any) => (
           <View key={user.id} style={[styles.card, { padding: isSmallPhone ? 12 : 16 }]}>
 
@@ -100,7 +100,85 @@ export default function UsersTable({
     )
   }
 
-  // ── TABLET / DESKTOP: horizontal scrollable table ────────────────────────
+  // ── TABLET: 2-column card grid ───────────────────────────────────────────
+  if (isTablet || isLargeTablet) {
+    return (
+      <View style={[styles.tabletGrid, { paddingBottom: 90 }]}>
+        {paginatedUsers.map((user: any) => (
+          <View key={user.id} style={styles.tabletCard}>
+
+            {/* Card Header: name + status badge */}
+            <View style={styles.tabletCardHeader}>
+              <Text style={styles.tabletCardName} numberOfLines={1}>{user.name}</Text>
+              <Text style={[
+                styles.tabletCardStatus,
+                user.status === "Active" ? styles.active : styles.inactive,
+              ]}>
+                {user.status}
+              </Text>
+            </View>
+
+            <View style={styles.tabletDivider} />
+
+            {/* Card Body: 2-column detail grid */}
+            <View style={styles.tabletCardBody}>
+
+              <View style={styles.tabletDetailItem}>
+                <Text style={styles.tabletDetailIcon}>👤</Text>
+                <View>
+                  <Text style={styles.tabletDetailLabel}>Role</Text>
+                  <Text style={styles.tabletDetailValue}>{user.role}</Text>
+                </View>
+              </View>
+
+              <View style={styles.tabletDetailItem}>
+                <Text style={styles.tabletDetailIcon}>📞</Text>
+                <View>
+                  <Text style={styles.tabletDetailLabel}>Phone</Text>
+                  <Text style={styles.tabletDetailValue}>{user.phone || "-"}</Text>
+                </View>
+              </View>
+
+              <View style={[styles.tabletDetailItem, styles.tabletDetailFullWidth]}>
+                <Text style={styles.tabletDetailIcon}>✉️</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.tabletDetailLabel}>Email</Text>
+                  <Text style={styles.tabletDetailValue} numberOfLines={1}>{user.email}</Text>
+                </View>
+              </View>
+
+              <View style={styles.tabletDetailItem}>
+                <Text style={styles.tabletDetailIcon}>📅</Text>
+                <View>
+                  <Text style={styles.tabletDetailLabel}>Date Joined</Text>
+                  <Text style={styles.tabletDetailValue}>
+                    {user.dateJoined ? new Date(user.dateJoined).toLocaleDateString("en-GB") : "-"}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.tabletDetailItem}>
+                <Text style={styles.tabletDetailIcon}>🕐</Text>
+                <View>
+                  <Text style={styles.tabletDetailLabel}>Last Active</Text>
+                  <Text style={styles.tabletDetailValue}>{user.lastActive || "Now"}</Text>
+                </View>
+              </View>
+
+            </View>
+
+            {/* Actions row reusing UsersRow in cardMode */}
+            <View style={styles.tabletCardFooter}>
+              <UsersRow user={user} refresh={refresh} cardMode />
+            </View>
+
+          </View>
+        ))}
+      </View>
+    )
+  }
+
+  // ── DESKTOP: horizontal scrollable table ─────────────────────────────────
   return (
     <View style={[styles.container, { paddingBottom: 90 }]}>
       <ScrollView
@@ -109,7 +187,7 @@ export default function UsersTable({
         contentContainerStyle={{ flexGrow: 1 }}
         style={{ flex: 1 }}
       >
-        <View style={[styles.table, { minWidth: isTablet ? 900 : 1100 }]}>
+        <View style={[styles.table, { minWidth: 1100 }]}>
           <UsersTableHeader />
           {paginatedUsers.map((user: any) => (
             <UsersRow key={user.id} user={user} refresh={refresh} />
@@ -122,9 +200,9 @@ export default function UsersTable({
 
 const styles = StyleSheet.create({
   container: {
-  flex: 1,
-  width: "100%",
-},
+    flex: 1,
+    width: "100%",
+  },
   table: {
     flex: 1,
     width: "100%",
@@ -139,7 +217,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  // Mobile cards
+  // ── Phone card list ──────────────────────────────────────────────────────
   cardList: {},
   card: {
     backgroundColor: "#fff",
@@ -154,9 +232,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 4,
   },
-  cardName: { fontWeight: "700", color: "#111827", flex: 1, marginRight: 8 },
+  cardName:   { fontWeight: "700", color: "#111827", flex: 1, marginRight: 8 },
   cardDetail: { color: "#374151" },
-  cardLabel: { fontWeight: "600", color: "#6B7280" },
+  cardLabel:  { fontWeight: "600", color: "#6B7280" },
   cardStatus: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -166,4 +244,95 @@ const styles = StyleSheet.create({
   },
   active:   { backgroundColor: "#D1FAE5", color: "#065F46" },
   inactive: { backgroundColor: "#FEE2E2", color: "#7F1D1D" },
+
+  // ── Tablet card grid ─────────────────────────────────────────────────────
+  tabletGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+    padding: 4,
+  },
+  tabletCard: {
+    // Each card takes ~half width minus gap; flexGrow removed to prevent last card stretching
+    flexBasis: "47%",
+    flexGrow: 0,
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    overflow: "hidden",
+    // Shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  tabletCardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  tabletCardName: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#111827",
+    flex: 1,
+    marginRight: 8,
+  },
+  tabletCardStatus: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    fontSize: 12,
+    fontWeight: "600",
+    flexShrink: 0,
+  },
+  tabletDivider: {
+    height: 1,
+    backgroundColor: "#F3F4F6",
+    marginHorizontal: 16,
+  },
+  tabletCardBody: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  tabletDetailItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    width: "45%",   // two per row
+    flexGrow: 1,
+  },
+  tabletDetailFullWidth: {
+    width: "100%",
+    flexBasis: "100%",
+  },
+  tabletDetailIcon: {
+    fontSize: 15,
+    marginTop: 1,
+  },
+  tabletDetailLabel: {
+    fontSize: 11,
+    color: "#9CA3AF",
+    fontWeight: "500",
+    marginBottom: 2,
+  },
+  tabletDetailValue: {
+    fontSize: 13,
+    color: "#111827",
+    fontWeight: "500",
+  },
+  tabletCardFooter: {
+    borderTopWidth: 1,
+    borderTopColor: "#F3F4F6",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
 })

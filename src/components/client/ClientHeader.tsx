@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native"
-
+import ProfileDropdown from "../common/ProfileDropdown"
 export default function ClientHeader({
   title,
   onMenuPress
@@ -8,10 +8,9 @@ export default function ClientHeader({
   onMenuPress?: () => void
 }) {
 
-  return (
+   return (
     <View style={styles.header}>
 
-      {/*   REAL MENU ICON (NO LIBRARY) */}
       <TouchableOpacity
         style={styles.menuButton}
         onPress={onMenuPress}
@@ -20,41 +19,46 @@ export default function ClientHeader({
         <Text style={styles.menuIcon}>☰</Text>
       </TouchableOpacity>
 
-      <Text style={styles.title}>
+      <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
+
+      <View style={styles.rightSlot}>
+        <ProfileDropdown />
+      </View>
 
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-
   header: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20
+    marginBottom: 20,
+    zIndex: 9999,
+    overflow: "visible",
   },
-
   menuButton: {
     width: 40,
     height: 40,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 8
+    borderRadius: 8,
   },
-
-  /*   THIS IS YOUR ICON NOW */
   menuIcon: {
     fontSize: 22,
     fontWeight: "bold",
     color: "#111"
   },
-
   title: {
-    fontSize: 22,
+    flex: 1,
+    fontSize: 20,
     fontWeight: "bold",
-    marginLeft: 12
-  }
-
+    marginLeft: 12,
+  },
+  rightSlot: {
+    zIndex: 9999,
+    overflow: "visible",
+  },
 })

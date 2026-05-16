@@ -17,7 +17,7 @@ export default function FormGrid({
       ? 2
       : 3;
  
-  const finalColumns = columns || responsiveColumns;
+ const finalColumns = width < 700 ? 1 : width < 1024 ? Math.min(columns || responsiveColumns, 2) : (columns || responsiveColumns);
  
   return (
     <View

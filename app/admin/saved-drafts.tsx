@@ -1,5 +1,6 @@
 import {
   View,
+  Modal,
   Text,
   FlatList,
   Pressable,
@@ -28,7 +29,27 @@ export default function SavedDraftsScreen({ navigation }) {
     console.log("Drafts loaded:", JSON.stringify(data, null, 2));
     setDrafts(data);
   };
-
+  const handleDeleteConfirm = async () => {
+    if (!selectedDraftId) return;
+  
+    setIsDeleting(true);
+  
+    try {
+      await deleteDraft(
+        DRAFT_KEYS.ADD_NEW_CLIENT,
+        selectedDraftId
+      );
+  
+      setDeleteModalVisible(false);
+  
+      // refresh drafts list
+      loadDrafts();
+    } catch (err) {
+      console.log("Delete failed", err);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
   useFocusEffect(
     useCallback(() => {
       loadDrafts();
@@ -55,6 +76,9 @@ export default function SavedDraftsScreen({ navigation }) {
       loadDrafts();
     }
   };
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [selectedDraftId, setSelectedDraftId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const getDraftDisplayName = (item) =>
     item.data?.draft_label ||
@@ -76,17 +100,26 @@ export default function SavedDraftsScreen({ navigation }) {
             {new Date(item.createdAt).toLocaleString()}
           </Text>
           <View style={styles.cardBtnsStack}>
-            <Pressable
-              style={({ pressed }) => [styles.actionBtn, styles.openBtn, pressed && styles.openBtnPressed, styles.btnFull]}
-              onPress={() => handleOpenDraft(item)}
-            >
+          <Pressable
+  style={({ pressed }) => [
+    styles.actionBtn,
+    styles.deleteBtn,
+    pressed && styles.deleteBtnPressed
+  ]}
+  onPress={() => {
+    setSelectedDraftId(item.id);
+    setDeleteModalVisible(true);
+  }}
+>
               <Text style={styles.openBtnIcon}>{"→"}</Text>
               <Text style={styles.openBtnText}>Open</Text>
             </Pressable>
             <Pressable
               style={({ pressed }) => [styles.actionBtn, styles.deleteBtn, pressed && styles.deleteBtnPressed, styles.btnFull]}
-              onPress={() => handleDelete(item.id)}
-            >
+onPress={() => {
+  setSelectedDraftId(item.id);
+  setDeleteModalVisible(true);
+}}            >
               <Text style={styles.deleteBtnIcon}>{"🗑"}</Text>
               <Text style={styles.deleteBtnText}>Delete</Text>
             </Pressable>
@@ -121,8 +154,10 @@ export default function SavedDraftsScreen({ navigation }) {
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.actionBtn, styles.deleteBtn, pressed && styles.deleteBtnPressed]}
-            onPress={() => handleDelete(item.id)}
-          >
+            onPress={() => {
+              setSelectedDraftId(item.id);
+              setDeleteModalVisible(true);
+            }}          >
             <Text style={styles.deleteBtnIcon}>{"🗑"}</Text>
             <Text style={styles.deleteBtnText}>Delete</Text>
           </Pressable>
@@ -186,6 +221,60 @@ export default function SavedDraftsScreen({ navigation }) {
       ) : (
         renderGrid()
       )}
+      <Modal
+  visible={deleteModalVisible}
+  transparent
+  animationType="fade"
+  onRequestClose={() => setDeleteModalVisible(false)}
+>
+  <View style={styles.modalOverlay}>
+    <View style={[styles.modalCard, styles.deleteModalCard]}>
+
+      <View style={styles.deleteIconWrap}>
+        <View style={styles.deleteIconCircle}>
+          <Text style={styles.deleteIconEmoji}>🗑️</Text>
+        </View>
+
+        <Text style={styles.deleteModalTitle}>
+          Delete Draft?
+        </Text>
+      </View>
+
+      <Text style={styles.deleteModalBody}>
+        This will permanently remove the saved draft.
+        This action cannot be undone.
+      </Text>
+
+      <View style={[styles.modalFooter, styles.deleteModalFooter]}>
+
+        <Pressable
+          style={[
+            styles.modalBtnCancel,
+            styles.deleteModalCancelBtn,
+          ]}
+          onPress={() => setDeleteModalVisible(false)}
+        >
+          <Text style={styles.modalBtnCancelText}>
+            Cancel
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.deleteConfirmBtn,
+            isDeleting && styles.deleteConfirmBtnDisabled,
+          ]}
+          onPress={handleDeleteConfirm}
+        >
+          <Text style={styles.deleteConfirmBtnText}>
+            {isDeleting ? "Deleting..." : "Yes, Delete"}
+          </Text>
+        </Pressable>
+
+      </View>
+    </View>
+  </View>
+</Modal>
     </View>
   );
 }
@@ -393,5 +482,114 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 40,
     lineHeight: 19,
+  },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.48)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 16,
+    },
+    
+    modalCard: {
+      backgroundColor: "#fff",
+      borderRadius: 16,
+      padding: 20,
+      elevation: 10,
+      shadowColor: "#000",
+      shadowOpacity: 0.22,
+      shadowRadius: 14,
+      shadowOffset: { width: 0, height: 5 },
+    },
+    
+    modalFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: 10,
+    },
+    
+    modalBtnCancel: {
+      paddingVertical: 9,
+      paddingHorizontal: 18,
+      borderRadius: 9,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: "#E5E7EB",
+      backgroundColor: "#fff",
+    },
+    
+    modalBtnCancelText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: "#555",
+    },
+    
+    deleteModalCard: {
+      width: "100%",
+      maxWidth: 400,
+    },
+    
+    deleteIconWrap: {
+      alignItems: "center",
+      marginBottom: 14,
+    },
+    
+    deleteIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: "#fee2e2",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+    
+    deleteIconEmoji: {
+      fontSize: 24,
+    },
+    
+    deleteModalTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: "#111",
+      textAlign: "center",
+    },
+    
+    deleteModalBody: {
+      fontSize: 13,
+      color: "#6b7280",
+      textAlign: "center",
+      lineHeight: 20,
+      marginBottom: 22,
+      paddingHorizontal: 4,
+    },
+    
+    deleteModalFooter: {
+      justifyContent: "space-between",
+    },
+    
+    deleteModalCancelBtn: {
+      flex: 1,
+      justifyContent: "center",
+      marginRight: 8,
+    },
+    
+    deleteConfirmBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 9,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "#dc2626",
+    },
+    
+    deleteConfirmBtnDisabled: {
+      backgroundColor: "#fca5a5",
+    },
+    
+    deleteConfirmBtnText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: "#fff",
   },
 });

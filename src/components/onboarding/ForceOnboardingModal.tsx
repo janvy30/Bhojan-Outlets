@@ -44,7 +44,12 @@ export default function ForceOnboardingModal({ visible }: Props) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
 
-  const { width, height } = useWindowDimensions();
+  // ── Eye toggle states ──────────────────────────────────────────────────────
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const { width } = useWindowDimensions();
 
   // Breakpoints
   const isMobile = width < 768;
@@ -199,7 +204,7 @@ export default function ForceOnboardingModal({ visible }: Props) {
     if (phoneVerified && emailVerified && !passwordChanged) setCurrentStep(3);
   }, [phoneVerified, emailVerified, passwordChanged]);
 
-  // ─── Derived responsive values ───────────────────────────────────────────
+  // ─── Derived responsive values ────────────────────────────────────────────
   const containerStyle = [
     styles.container,
     isMobile && {
@@ -264,7 +269,6 @@ export default function ForceOnboardingModal({ visible }: Props) {
           {/* ── SIDEBAR ─────────────────────────────────────────────── */}
           <View style={sidebarStyle}>
 
-            {/* Logo + subtitle — hidden on mobile to save space */}
             {!isMobile && (
               <View>
                 <Text style={styles.logo}>🔒 Secure Setup</Text>
@@ -274,12 +278,10 @@ export default function ForceOnboardingModal({ visible }: Props) {
               </View>
             )}
 
-            {/* Mobile: compact logo */}
             {isMobile && (
               <Text style={styles.logo}>🔒 Secure Setup</Text>
             )}
 
-            {/* Step list */}
             <View
               style={[
                 styles.stepList,
@@ -313,7 +315,6 @@ export default function ForceOnboardingModal({ visible }: Props) {
               />
             </View>
 
-            {/* Progress bar — hide on mobile (too cramped) */}
             {!isMobile && (
               <View>
                 <Text style={styles.progressLabel}>Progress</Text>
@@ -463,13 +464,16 @@ export default function ForceOnboardingModal({ visible }: Props) {
                     <Text style={styles.stepDescription}>
                       Your password must meet the security requirements below.
                     </Text>
-                    <TextField
+
+                    {/* Current Password with eye toggle */}
+                    <PasswordField
                       label="Current Password"
-                      required
                       value={currentPassword}
                       onChange={setCurrentPassword}
-                      secureTextEntry
+                      show={showCurrentPassword}
+                      onToggle={() => setShowCurrentPassword((p) => !p)}
                     />
+
                     {!currentPasswordVerified ? (
                       <TouchableOpacity
                         style={[
@@ -482,20 +486,32 @@ export default function ForceOnboardingModal({ visible }: Props) {
                       </TouchableOpacity>
                     ) : (
                       <>
-                        <TextField
+                        {/* New Password with eye toggle */}
+                        <PasswordField
                           label="New Password"
-                          required
                           value={newPassword}
                           onChange={setNewPassword}
-                          secureTextEntry
+                          show={showNewPassword}
+                          onToggle={() => setShowNewPassword((p) => !p)}
                         />
-                        <TextField
+
+                        {/* Confirm Password with eye toggle */}
+                        <PasswordField
                           label="Confirm Password"
-                          required
                           value={confirmPassword}
                           onChange={setConfirmPassword}
-                          secureTextEntry
+                          show={showConfirmPassword}
+                          onToggle={() => setShowConfirmPassword((p) => !p)}
                         />
+
+                        {/* ── Inline "Passwords do not match" error ── */}
+                        {confirmPassword.length > 0 &&
+                          newPassword !== confirmPassword && (
+                            <Text style={styles.errorText}>
+                              Passwords do not match
+                            </Text>
+                          )}
+
                         <View
                           style={[
                             styles.rulesGrid,
@@ -523,6 +539,7 @@ export default function ForceOnboardingModal({ visible }: Props) {
                             label="Special Char"
                           />
                         </View>
+
                         <TouchableOpacity
                           style={[
                             styles.primaryButton,
@@ -590,7 +607,7 @@ function StepItem({
   );
 }
 
-function RuleItem({ valid, label }: any) {
+function RuleItem({ valid, label }: { valid: boolean; label: string }) {
   return (
     <View style={[styles.ruleItem, valid && styles.validRule]}>
       <Text style={[styles.ruleText, valid && styles.validRuleText]}>
@@ -600,8 +617,69 @@ function RuleItem({ valid, label }: any) {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ── Password field with eye toggle ───────────────────────────────────────────
+function PasswordField({
+  label,
+  value,
+  onChange,
+  show,
+  onToggle,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  show: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <View style={styles.passwordWrapper}>
+      <TextField
+        label={label}
+        required
+        value={value}
+        onChange={onChange}
+        secureTextEntry={!show}
+      />
+      <TouchableOpacity
+        onPress={onToggle}
+        style={styles.eyeButton}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        activeOpacity={0.7}
+      >
+        {show ? (
+          // Eye-off SVG (password visible → tap to hide)
+          <EyeOffIcon />
+        ) : (
+          // Eye SVG (password hidden → tap to show)
+          <EyeIcon />
+        )}
+      </TouchableOpacity>
+    </View>
+  );
+}
 
+// ── Inline SVG-style eye icons rendered as Text (no library needed) ──────────
+// Using Unicode characters that look clean on both iOS and Android.
+function EyeIcon() {
+  return (
+    <Text style={styles.eyeIconText}>
+      {/* open eye */}
+      👁
+    </Text>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    // Crossed-out eye — we simulate with a simple overlay approach
+    <View style={{ position: "relative" }}>
+      <Text style={styles.eyeIconText}>👁</Text>
+      <View style={styles.eyeStrike} />
+    </View>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
@@ -610,7 +688,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  // Base container — responsive overrides applied inline above
   container: {
     backgroundColor: "#fff",
     overflow: "hidden",
@@ -704,7 +781,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#2563EB",
   },
 
-  // Content — padding applied inline
   content: {
     flex: 1,
     justifyContent: "center",
@@ -785,5 +861,45 @@ const styles = StyleSheet.create({
 
   validRuleText: {
     color: "#166534",
+  },
+
+  // ── Password eye toggle ────────────────────────────────────────────────────
+  passwordWrapper: {
+    position: "relative",
+    justifyContent: "center",
+  },
+
+  eyeButton: {
+    position: "absolute",
+    right: 14,
+    bottom: 14,
+    zIndex: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  eyeIconText: {
+    fontSize: 20,
+    color: "#64748B",
+  },
+
+  // Diagonal strike line over the eye icon to indicate "hidden" state
+  eyeStrike: {
+    position: "absolute",
+    top: "50%",
+    left: -2,
+    right: -2,
+    height: 2,
+    backgroundColor: "#64748B",
+    transform: [{ rotate: "-45deg" }],
+  },
+
+  // ── Inline password mismatch error ────────────────────────────────────────
+  errorText: {
+    color: "#DC2626",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 6,
+    marginBottom: 2,
   },
 });

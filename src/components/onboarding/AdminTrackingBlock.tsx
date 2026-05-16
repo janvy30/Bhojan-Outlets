@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Platform } from "react-native";
 import { useOnboarding } from "../../context/OnboardingContext";
 
 import Dropdown from "../Dropdown";
@@ -8,16 +8,17 @@ import ReadOnlyField from "../inputs/ReadOnlyField";
 
 export default function AdminTrackingBlock({ mode }: any) {
   const { form, updateField, errors } = useOnboarding();
-  
+
   const isPaymentUnpaid =
     (form.payment_status || "").toUpperCase() === "UNPAID";
 
   const isStatusLocked = mode !== "view" && isPaymentUnpaid;
-return (
-  <View>
 
-    <FormGrid columns={3}>
+  // On mobile (Android/iOS), FormGrid's CSS grid doesn't work — use a plain column View instead
+  const isMobile = Platform.OS === "android" || Platform.OS === "ios";
 
+  const fields = (
+    <>
       {/* 1 - Client ID */}
       <ReadOnlyField
         label="Client ID"
@@ -63,7 +64,6 @@ return (
         )}
       </View>
 
-      
       {/* 6 - Login Method */}
       <Dropdown
         label="Login Method"
@@ -80,7 +80,6 @@ return (
       />
 
       {/* 7 - Internal Notes */}
-      
       <TextField
         label="Internal Notes"
         value={form.internal_notes}
@@ -90,22 +89,25 @@ return (
         error={errors.internal_notes}
         editable={mode !== "view"}
       />
+    </>
+  );
 
-
-      {/* 8 - EMPTY */}
-      <View />
-
-      {/* 9 - EMPTY */}
-      <View />
-
-    </FormGrid>
-
-  </View>
-);
-  
+  return (
+    <View>
+      {isMobile ? (
+        <View style={styles.mobileContainer}>{fields}</View>
+      ) : (
+        <FormGrid>{fields}</FormGrid>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  mobileContainer: {
+    flexDirection: "column",
+    gap: 12,
+  },
   lockHint: {
     fontSize: 11,
     color: "#b45309",

@@ -60,6 +60,37 @@ export default function ManageAdmins() {
     }, 3500);
   };
 
+  // ── Custom Confirm Dialog ─────────────────────────────────────────────────────
+  const [confirmDialog, setConfirmDialog] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    confirmLabel: string;
+    confirmColor: string;
+    onConfirm: () => void;
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+    confirmLabel: "Confirm",
+    confirmColor: "#2f55ff",
+    onConfirm: () => {},
+  });
+
+  const showConfirm = (
+    title: string,
+    message: string,
+    onConfirm: () => void,
+    confirmLabel = "Confirm",
+    confirmColor = "#2f55ff"
+  ) => {
+    setConfirmDialog({ visible: true, title, message, onConfirm, confirmLabel, confirmColor });
+  };
+
+  const hideConfirm = () => {
+    setConfirmDialog((prev) => ({ ...prev, visible: false }));
+  };
+
   const modalWidth = isSmallPhone
     ? width - 28
     : isMobile
@@ -72,28 +103,24 @@ export default function ManageAdmins() {
   const validate = (f: FormState): boolean => {
     const e: FormErrors = {};
 
-    //  Name validation
     if (!f.name.trim()) {
       e.name = "Full name is required";
     } else if (!hasLetter(f.name)) {
       e.name = "Name must contain at least one letter";
     }
 
-    //  Username validation
     if (!f.username.trim()) {
       e.username = "Username is required";
     } else if (!hasLetter(f.username)) {
       e.username = "Username must contain at least one letter";
     }
 
-    //  Email validation
     if (!f.email.trim()) {
       e.email = "Email is required";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) {
       e.email = "Enter a valid email";
     }
 
-    // Phone validation (unchanged logic)
     const detected = [...COUNTRIES]
       .sort((a, b) => b.dial.length - a.dial.length)
       .find((c) => f.phone.startsWith(c.dial)) ?? DEFAULT_COUNTRY;
@@ -104,10 +131,7 @@ export default function ManageAdmins() {
 
     if (!local) {
       e.phone = "Phone number is required";
-    } else if (
-      local.length < detected.minLength ||
-      local.length > detected.maxLength
-    ) {
+    } else if (local.length < detected.minLength || local.length > detected.maxLength) {
       e.phone = `Enter a valid ${detected.minLength}–${detected.maxLength} digit number`;
     }
 
@@ -147,10 +171,25 @@ export default function ManageAdmins() {
     }
   };
 
-  const confirmEdit = (item: Admin) => { if (window.confirm(`Edit ${item.name}?`)) handleOpenEdit(item); };
+  /* ── Confirm helpers (custom modal instead of window.confirm) ── */
+  const confirmEdit = (item: Admin) => {
+    showConfirm(
+      "Edit Admin",
+      `Are you sure you want to edit ${item.name}?`,
+      () => handleOpenEdit(item),
+      "Edit",
+      "#2f55ff"
+    );
+  };
+
   const confirmToggle = (item: Admin) => {
-    if (window.confirm(`${item.is_active ? "Deactivate" : "Activate"} ${item.name}?`))
-      toggleAdminStatus(item.id);
+    showConfirm(
+      item.is_active ? "Deactivate Admin" : "Activate Admin",
+      `Are you sure you want to ${item.is_active ? "deactivate" : "activate"} ${item.name}?`,
+      () => toggleAdminStatus(item.id),
+      item.is_active ? "Deactivate" : "Activate",
+      item.is_active ? "#d97706" : "#059669"
+    );
   };
 
   /* ── Form fields ── */
@@ -163,62 +202,35 @@ export default function ManageAdmins() {
       ].map(({ key, label, cap, keyboard }) => (
         <View key={key} style={styles.fieldGroup}>
           <Text style={styles.label}>{label}</Text>
-
           <TextInput
-            style={[
-              styles.input,
-              (errors as any)[key] ? styles.inputError : null
-            ]}
+            style={[styles.input, (errors as any)[key] ? styles.inputError : null]}
             value={(form as any)[key]}
-
             onChangeText={(val) => {
               let filtered = val;
-
-              // Name → allow letters + numbers + space
-              if (key === "name") {
-                filtered = val.replace(/[^a-zA-Z0-9 ]/g, "");
-              }
-
-              // Username → strict alphanumeric + lowercase
-              if (key === "username") {
-                filtered = val.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-              }
-
+              if (key === "name") filtered = val.replace(/[^a-zA-Z0-9 ]/g, "");
+              if (key === "username") filtered = val.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
               setForm((f) => ({ ...f, [key]: filtered }));
-
-              //  Clear error while typing
-              if ((errors as any)[key]) {
-                setErrors((e) => ({ ...e, [key]: undefined }));
-              }
+              if ((errors as any)[key]) setErrors((e) => ({ ...e, [key]: undefined }));
             }}
-
-            // Blur validation (instant feedback when leaving field)
             onBlur={() => {
               if (key === "name" || key === "username") {
                 const value = (form as any)[key];
-
                 if (!value?.trim()) return;
-
                 if (!hasLetter(value)) {
                   setErrors((e) => ({
                     ...e,
-                    [key]:
-                      key === "name"
-                        ? "Name must contain at least one letter"
-                        : "Username must contain at least one letter",
+                    [key]: key === "name"
+                      ? "Name must contain at least one letter"
+                      : "Username must contain at least one letter",
                   }));
                 }
               }
             }}
-
             autoCapitalize={cap}
             keyboardType={keyboard}
           />
-
           {(errors as any)[key] && (
-            <Text style={styles.errorText}>
-              {(errors as any)[key]}
-            </Text>
+            <Text style={styles.errorText}>{(errors as any)[key]}</Text>
           )}
         </View>
       ))}
@@ -240,7 +252,6 @@ export default function ManageAdmins() {
   /* ── Card renderer (phone + tablet) ── */
   const renderAdminCard = ({ item, index }: { item: Admin; index: number }) => (
     <View style={[styles.adminCard, index % 2 === 0 && styles.adminCardAlt]}>
-      {/* Header: avatar + name + badge */}
       <View style={styles.adminCardHeader}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{item.name.charAt(0).toUpperCase()}</Text>
@@ -257,7 +268,6 @@ export default function ManageAdmins() {
         </View>
       </View>
 
-      {/* Details */}
       <View style={[styles.adminCardDetails, isTablet && styles.adminCardDetailsTablet]}>
         <View style={[styles.adminDetailItem, isTablet && styles.adminDetailItemHalf]}>
           <Text style={styles.adminDetailEmoji}>📧</Text>
@@ -275,7 +285,6 @@ export default function ManageAdmins() {
         </View>
       </View>
 
-      {/* Actions */}
       <View style={styles.adminCardActions}>
         <Pressable style={[styles.cardBtn, styles.cardEditBtn]} onPress={() => confirmEdit(item)}>
           <Text style={styles.cardEditBtnText}>✏️  Edit</Text>
@@ -292,7 +301,7 @@ export default function ManageAdmins() {
     </View>
   );
 
-  /* ── Desktop table row (flex, fills width) ── */
+  /* ── Desktop table row ── */
   const renderAdminRow = ({ item, index }: { item: Admin; index: number }) => (
     <View style={[styles.row, index % 2 === 0 && styles.rowAlt]}>
       <View style={[styles.cell, styles.colAdmin]}>
@@ -378,7 +387,6 @@ export default function ManageAdmins() {
           <Text style={styles.emptySubtext}>Create your first super admin to get started</Text>
         </View>
       ) : useCardLayout ? (
-        /* ── PHONE + TABLET: card grid, no horizontal scroll ── */
         <FlatList
           data={admins}
           keyExtractor={(item) => item.id}
@@ -393,7 +401,6 @@ export default function ManageAdmins() {
           showsVerticalScrollIndicator={false}
         />
       ) : (
-        /* ── DESKTOP: flex table, fills full width, no scroll ── */
         <View style={styles.tableWrapper}>
           <View style={styles.tableHeader}>
             {[
@@ -452,7 +459,6 @@ export default function ManageAdmins() {
             </ScrollView>
           </View>
 
-          {/* Toast pill — floats below the modal card, same pattern as AddUserModal */}
           {toast.visible && (
             <View style={[
               styles.alertPill,
@@ -497,7 +503,6 @@ export default function ManageAdmins() {
             </ScrollView>
           </View>
 
-          {/* Toast pill — floats below the modal card, same pattern as AddUserModal */}
           {toast.visible && (
             <View style={[
               styles.alertPill,
@@ -507,6 +512,54 @@ export default function ManageAdmins() {
               <Text style={styles.alertText} numberOfLines={2}>{toast.message}</Text>
             </View>
           )}
+        </View>
+      </Modal>
+
+      {/* CUSTOM CONFIRM DIALOG */}
+      <Modal visible={confirmDialog.visible} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.confirmModal}>
+            {/* Icon circle */}
+            <View style={[
+              styles.confirmIconWrap,
+              { backgroundColor: confirmDialog.confirmColor + "18" },
+            ]}>
+              <Text style={styles.confirmIconEmoji}>
+                {confirmDialog.confirmLabel === "Edit"
+                  ? "✏️"
+                  : confirmDialog.confirmLabel === "Deactivate"
+                  ? "⏸️"
+                  : confirmDialog.confirmLabel === "Activate"
+                  ? "▶️"
+                  : "❓"}
+              </Text>
+            </View>
+
+            {/* Title */}
+            <Text style={styles.confirmTitle}>{confirmDialog.title}</Text>
+
+            {/* Message */}
+            <Text style={styles.confirmMessage}>{confirmDialog.message}</Text>
+
+            {/* Divider */}
+            <View style={styles.confirmDivider} />
+
+            {/* Actions */}
+            <View style={styles.confirmActions}>
+              <Pressable style={styles.confirmCancelBtn} onPress={hideConfirm}>
+                <Text style={styles.confirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.confirmOkBtn, { backgroundColor: confirmDialog.confirmColor }]}
+                onPress={() => {
+                  confirmDialog.onConfirm();
+                  hideConfirm();
+                }}
+              >
+                <Text style={styles.confirmOkText}>{confirmDialog.confirmLabel}</Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
 
@@ -599,7 +652,7 @@ const styles = StyleSheet.create({
   tblActivateBtn:       { borderColor: "#6ee7b7", backgroundColor: "#ecfdf5" },
   tblActivateBtnText:   { fontSize: 12.5, color: "#065f46", fontWeight: "600" },
 
-  // ── Card layout (phone 1-col, tablet 2-col) ──────────────────────────────────
+  // ── Card layout ───────────────────────────────────────────────────────────────
   cardListContent: { padding: 12, gap: 10 },
   cardListContentTablet: { padding: 16, gap: 14 },
   tabletRow: { gap: 14 },
@@ -624,9 +677,7 @@ const styles = StyleSheet.create({
   adminCardInfo: { flex: 1, minWidth: 0 },
 
   adminCardDetails: { gap: 8 },
-  adminCardDetailsTablet: {
-    flexDirection: "row", flexWrap: "wrap", gap: 8,
-  },
+  adminCardDetailsTablet: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   adminDetailItem: { flexDirection: "row", gap: 6, alignItems: "center" },
   adminDetailItemHalf: { width: "48%" },
   adminDetailEmoji: { fontSize: 14, width: 20, flexShrink: 0 },
@@ -646,15 +697,15 @@ const styles = StyleSheet.create({
   cardActivateBtn:       { borderColor: "#6ee7b7", backgroundColor: "#ecfdf5" },
   cardActivateBtnText:   { fontSize: 13, color: "#065f46", fontWeight: "600" },
 
-  // ── Shared ───────────────────────────────────────────────────────────────────
+  // ── Shared ────────────────────────────────────────────────────────────────────
   avatar: {
     width: 38, height: 38, borderRadius: 19,
     backgroundColor: "#ede9fe",
     justifyContent: "center", alignItems: "center",
     marginRight: 10, flexShrink: 0,
   },
-  avatarText: { fontSize: 14, fontWeight: "700", color: "#6d28d9" },
-  nameText:   { fontSize: 14, fontWeight: "600", color: "#111827" },
+  avatarText:   { fontSize: 14, fontWeight: "700", color: "#6d28d9" },
+  nameText:     { fontSize: 14, fontWeight: "600", color: "#111827" },
   usernameText: { fontSize: 12, color: "#9ca3af", marginTop: 2 },
 
   badge: {
@@ -670,7 +721,7 @@ const styles = StyleSheet.create({
   statusDotActive:   { backgroundColor: "#10b981" },
   statusDotInactive: { backgroundColor: "#ef4444" },
 
-  // ── Empty / loading ──────────────────────────────────────────────────────────
+  // ── Empty / loading ───────────────────────────────────────────────────────────
   emptyState: {
     flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 60, gap: 8,
   },
@@ -678,7 +729,7 @@ const styles = StyleSheet.create({
   emptyText:    { fontSize: 15, fontWeight: "600", color: "#374151" },
   emptySubtext: { fontSize: 13, color: "#9ca3af" },
 
-  // ── Modal ────────────────────────────────────────────────────────────────────
+  // ── Modal ─────────────────────────────────────────────────────────────────────
   overlay: {
     flex: 1, backgroundColor: "rgba(0,0,0,0.48)",
     justifyContent: "center", alignItems: "center", padding: 16,
@@ -729,7 +780,7 @@ const styles = StyleSheet.create({
   submitBtnText:     { color: "#fff", fontWeight: "600", fontSize: 14 },
   btnFull:           { width: "100%" },
 
-  // ── Toast pill — floats below modal card, same as AddUserModal ───────────────
+  // ── Toast pill ────────────────────────────────────────────────────────────────
   alertPill: {
     flexDirection: "row", alignItems: "center", gap: 8,
     alignSelf: "center", paddingHorizontal: 16, paddingVertical: 10,
@@ -741,4 +792,57 @@ const styles = StyleSheet.create({
   alertError:   { backgroundColor: "#DC2626" },
   alertIcon:    { color: "#fff", fontSize: 14, fontWeight: "700" },
   alertText:    { color: "#fff", fontWeight: "600", flexShrink: 1, fontSize: 13 },
+
+  // ── Custom Confirm Dialog ─────────────────────────────────────────────────────
+  confirmModal: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    paddingHorizontal: 28,
+    paddingTop: 32,
+    paddingBottom: 24,
+    width: 320,
+    alignItems: "center",
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  confirmIconWrap: {
+    width: 72, height: 72, borderRadius: 36,
+    justifyContent: "center", alignItems: "center",
+    marginBottom: 18,
+  },
+  confirmIconEmoji: { fontSize: 32 },
+  confirmTitle: {
+    fontSize: 17, fontWeight: "700", color: "#111827",
+    marginBottom: 8, textAlign: "center",
+  },
+  confirmMessage: {
+    fontSize: 14, color: "#6b7280",
+    textAlign: "center", lineHeight: 21,
+    marginBottom: 22,
+  },
+  confirmDivider: {
+    width: "100%", height: 1,
+    backgroundColor: "#f3f4f6", marginBottom: 20,
+  },
+  confirmActions: {
+    flexDirection: "row", gap: 10, width: "100%",
+  },
+  confirmCancelBtn: {
+    flex: 1, paddingVertical: 12, borderRadius: 10,
+    borderWidth: 1.5, borderColor: "#e5e7eb",
+    alignItems: "center", backgroundColor: "#fff",
+  },
+  confirmCancelText: {
+    fontSize: 14, fontWeight: "600", color: "#374151",
+  },
+  confirmOkBtn: {
+    flex: 1, paddingVertical: 12, borderRadius: 10,
+    alignItems: "center",
+  },
+  confirmOkText: {
+    fontSize: 14, fontWeight: "700", color: "#fff",
+  },
 });

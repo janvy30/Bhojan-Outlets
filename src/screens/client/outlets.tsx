@@ -16,6 +16,43 @@ import { useOutlets } from "../../hooks/useOutlets";
 import { useOutlet } from "../../context/OutletContext";
 import api from "../../services/api";
 import { router } from "../../navigation/router";
+import Svg, { Path, Circle } from "react-native-svg";
+
+function InfoIcon() {
+  return (
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="10" stroke="#4F46E5" strokeWidth="2" />
+      <Path d="M12 11v5" stroke="#4F46E5" strokeWidth="2" strokeLinecap="round" />
+      <Circle cx="12" cy="7.5" r="1" fill="#4F46E5" />
+    </Svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+        stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      />
+      <Path
+        d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+        stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function DeleteIcon() {
+  return (
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+        stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 // ─── Column definitions ───────────────────────────────────────────────────────
 
@@ -42,7 +79,9 @@ const COL_STATUS  = 110;
 const COL_TOGGLE  = 90;
 const COL_ACTIONS = 110;
 
-const WIDE_BREAKPOINT = 768;
+// Breakpoints
+const TABLET_MIN   = 768;
+const DESKTOP_MIN  = 1280;
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
@@ -223,7 +262,6 @@ function OutletCard({
 
       {/* Bottom row: toggle + actions */}
       <View style={cardStyles.bottomRow}>
-        {/* Toggle */}
         <View style={cardStyles.toggleWrap}>
           {togglingId === item.client_id ? (
             <ActivityIndicator size="small" color="#4F46E5" />
@@ -242,19 +280,18 @@ function OutletCard({
           </Text>
         </View>
 
-        {/* Action buttons */}
         <View style={cardStyles.actionBtns}>
-          <TouchableOpacity style={cardStyles.infoBtn} onPress={onInfo} activeOpacity={0.75}>
-            <Text style={cardStyles.infoBtnText}>i</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={cardStyles.editBtn} onPress={onEdit} activeOpacity={0.75}>
-            <Text style={cardStyles.editBtnText}>✎</Text>
-          </TouchableOpacity>
-          {!item.is_parent && (
-            <TouchableOpacity style={cardStyles.deleteBtn} onPress={onDelete} activeOpacity={0.75}>
-              <Text style={cardStyles.deleteBtnText}>🗑</Text>
-            </TouchableOpacity>
-          )}
+         <TouchableOpacity style={cardStyles.infoBtn} onPress={onInfo} activeOpacity={0.75}>
+  <InfoIcon />
+</TouchableOpacity>
+<TouchableOpacity style={cardStyles.editBtn} onPress={onEdit} activeOpacity={0.75}>
+  <EditIcon />
+</TouchableOpacity>
+{!item.is_parent && (
+  <TouchableOpacity style={cardStyles.deleteBtn} onPress={onDelete} activeOpacity={0.75}>
+    <DeleteIcon />
+  </TouchableOpacity>
+)}
         </View>
       </View>
     </View>
@@ -335,12 +372,234 @@ const cardStyles = StyleSheet.create({
   deleteBtnText: { fontSize: 13 },
 });
 
+// ─── Tablet Outlet Card ───────────────────────────────────────────────────────
+
+function TabletOutletCard({
+  item,
+  togglingId,
+  onInfo,
+  onEdit,
+  onDelete,
+  onToggle,
+}: {
+  item: any;
+  togglingId: string | null;
+  onInfo: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <View style={tabletCardStyles.card}>
+
+      {/* Header: brand name + status badge */}
+      <View style={tabletCardStyles.header}>
+        <View style={tabletCardStyles.nameWrap}>
+          <Text style={tabletCardStyles.brandName} numberOfLines={1}>
+            {item.restaurant_brand_name || "—"}
+          </Text>
+          {item.is_parent && (
+            <View style={tabletCardStyles.mainBadge}>
+              <Text style={tabletCardStyles.mainBadgeText}>Main</Text>
+            </View>
+          )}
+        </View>
+        <StatusBadge isActive={item.is_active} />
+      </View>
+
+      <View style={tabletCardStyles.divider} />
+
+      {/* Detail grid: 2 columns */}
+      <View style={tabletCardStyles.detailGrid}>
+
+        {item.legal_business_name ? (
+          <View style={tabletCardStyles.detailItem}>
+            <Text style={tabletCardStyles.detailIcon}>🏢</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={tabletCardStyles.detailLabel}>Legal Name</Text>
+              <Text style={tabletCardStyles.detailValue} numberOfLines={1}>
+                {item.legal_business_name}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {item.city ? (
+          <View style={tabletCardStyles.detailItem}>
+            <Text style={tabletCardStyles.detailIcon}>📍</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={tabletCardStyles.detailLabel}>City</Text>
+              <Text style={tabletCardStyles.detailValue}>{item.city}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {item.mobile_primary ? (
+          <View style={tabletCardStyles.detailItem}>
+            <Text style={tabletCardStyles.detailIcon}>📞</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={tabletCardStyles.detailLabel}>Phone</Text>
+              <Text style={tabletCardStyles.detailValue}>{item.mobile_primary}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {item.email_primary ? (
+          <View style={[tabletCardStyles.detailItem, tabletCardStyles.detailFullWidth]}>
+            <Text style={tabletCardStyles.detailIcon}>✉️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={tabletCardStyles.detailLabel}>Email</Text>
+              <Text style={tabletCardStyles.detailValue} numberOfLines={1}>
+                {item.email_primary}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+      </View>
+
+      {/* Footer: toggle + actions */}
+      <View style={tabletCardStyles.divider} />
+      <View style={tabletCardStyles.footer}>
+
+        <View style={tabletCardStyles.toggleWrap}>
+          {togglingId === item.client_id ? (
+            <ActivityIndicator size="small" color="#4F46E5" />
+          ) : (
+            <Switch
+              value={item.is_active}
+              onValueChange={onToggle}
+              trackColor={{ false: "#E5E7EB", true: "#818CF8" }}
+              thumbColor={item.is_active ? "#4F46E5" : "#94A3B8"}
+              ios_backgroundColor="#E5E7EB"
+              disabled={item.is_parent}
+            />
+          )}
+          <Text style={tabletCardStyles.toggleLabel}>
+            {item.is_active ? "Active" : "Inactive"}
+          </Text>
+        </View>
+
+        <View style={tabletCardStyles.actionBtns}>
+          <TouchableOpacity style={tabletCardStyles.infoBtn} onPress={onInfo} activeOpacity={0.75}>
+  <InfoIcon />
+</TouchableOpacity>
+<TouchableOpacity style={tabletCardStyles.editBtn} onPress={onEdit} activeOpacity={0.75}>
+  <EditIcon />
+</TouchableOpacity>
+{!item.is_parent && (
+  <TouchableOpacity style={tabletCardStyles.deleteBtn} onPress={onDelete} activeOpacity={0.75}>
+    <DeleteIcon />
+  </TouchableOpacity>
+)}
+        </View>
+
+      </View>
+    </View>
+  );
+}
+
+const tabletCardStyles = StyleSheet.create({
+  card: {
+    flexBasis: "47%",
+    flexGrow: 0,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
+    shadowColor: "#1E3A5F",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  nameWrap: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
+  brandName: { fontSize: 15, fontWeight: "800", color: "#0F172A", flexShrink: 1 },
+  mainBadge: {
+    backgroundColor: "#EEF2FF", borderRadius: 5,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 1, borderColor: "#C7D2FE",
+  },
+  mainBadgeText: { fontSize: 10, color: "#4F46E5", fontWeight: "700", letterSpacing: 0.2 },
+
+  divider: { height: 1, backgroundColor: "#F3F4F6", marginHorizontal: 16 },
+
+  detailGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  detailItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    width: "45%",
+    flexGrow: 1,
+  },
+  detailFullWidth: {
+    width: "100%",
+    flexBasis: "100%",
+  },
+  detailIcon: { fontSize: 14, marginTop: 1 },
+  detailLabel: {
+    fontSize: 11, color: "#9CA3AF", fontWeight: "500", marginBottom: 2,
+  },
+  detailValue: { fontSize: 13, color: "#111827", fontWeight: "500" },
+
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  toggleWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
+  toggleLabel: { fontSize: 12, color: "#64748B", fontWeight: "600" },
+  actionBtns: { flexDirection: "row", alignItems: "center", gap: 8 },
+  infoBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#EEF2FF", borderWidth: 1, borderColor: "#C7D2FE",
+    alignItems: "center", justifyContent: "center",
+  },
+  infoBtnText: {
+    fontSize: 13, color: "#4F46E5", fontWeight: "800",
+    fontStyle: "italic", lineHeight: 16, marginTop: -1,
+  },
+  editBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#EFF6FF", borderWidth: 1, borderColor: "#BFDBFE",
+    alignItems: "center", justifyContent: "center",
+  },
+  editBtnText: { fontSize: 15, color: "#2563EB", lineHeight: 18 },
+  deleteBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: "#FFF5F5", borderWidth: 1, borderColor: "#FED7D7",
+    alignItems: "center", justifyContent: "center",
+  },
+  deleteBtnText: { fontSize: 13 },
+});
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function OutletsScreen() {
   const { outlets, loading, refresh } = useOutlets();
   const { width: screenWidth } = useWindowDimensions();
-  const isWide = screenWidth >= WIDE_BREAKPOINT;
+
+  const isTablet  = screenWidth >= TABLET_MIN  && screenWidth < DESKTOP_MIN;
+  const isDesktop = screenWidth >= DESKTOP_MIN;
+  const isMobile  = screenWidth < TABLET_MIN;
 
   useFocusEffect(
     React.useCallback(() => { refresh(); }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -470,13 +729,13 @@ export default function OutletsScreen() {
   // ── Edit ───────────────────────────────────────────────────────────────────
   const handleEdit = (client: any) => {
     showPopup({
-      icon: "✏️", title: "Edit Outlet",
+      icon: "", title: "Edit Outlet",
       message: `You are about to edit "${client.restaurant_brand_name}". Any changes will be saved upon submission.`,
       buttons: [
         { text: "Cancel", style: "cancel" },
         {
           text: "Continue", style: "default",
-    onPress: () => router.push({ pathname: "/client/outlet-onboarding", params: { client: { ...client, max_outlets_allowed: planInfo?.outlets_allowed ?? client.max_outlets_allowed }, viewOnly: false } }),
+          onPress: () => router.push({ pathname: "/client/outlet-onboarding", params: { client: { ...client, max_outlets_allowed: planInfo?.outlets_allowed ?? client.max_outlets_allowed }, viewOnly: false } }),
         },
       ],
     });
@@ -538,9 +797,9 @@ export default function OutletsScreen() {
 
   // ── Column style helpers ───────────────────────────────────────────────────
   const colStyle = (col: Column) =>
-    isWide ? { flex: col.flex } : { width: col.width };
+    isDesktop ? { flex: col.flex } : { width: col.width };
 
-  // ── Table Head (web/tablet only) ──────────────────────────────────────────
+  // ── Table Head (desktop only) ─────────────────────────────────────────────
   const renderTableHead = () => (
     <View style={styles.thead}>
       <View style={[styles.th, { width: COL_INFO }]} />
@@ -569,7 +828,7 @@ export default function OutletsScreen() {
     </View>
   );
 
-  // ── Table Row (web/tablet only) ───────────────────────────────────────────
+  // ── Table Row (desktop only) ──────────────────────────────────────────────
   const renderRow = (item: any, idx: number) => (
     <View
       key={item.client_id}
@@ -580,9 +839,9 @@ export default function OutletsScreen() {
         onPress={() => openInfo(item)}
         activeOpacity={0.7}
       >
-        <View style={styles.infoIconWrap}>
-          <Text style={styles.infoIconText}>i</Text>
-        </View>
+       <View style={styles.infoIconWrap}>
+  <InfoIcon />
+</View>
       </TouchableOpacity>
 
       {COLUMNS.map((col) => (
@@ -623,12 +882,12 @@ export default function OutletsScreen() {
 
       <View style={[styles.td, { width: COL_ACTIONS }, styles.actionsRow]}>
         <TouchableOpacity style={styles.editIconBtn} onPress={() => handleEdit(item)} activeOpacity={0.75}>
-          <Text style={styles.editIconText}>✎</Text>
-        </TouchableOpacity>
-        {!item.is_parent ? (
-          <TouchableOpacity style={styles.deleteIconBtn} onPress={() => handleDelete(item)} activeOpacity={0.75}>
-            <Text style={styles.deleteIconText}>🗑</Text>
-          </TouchableOpacity>
+  <EditIcon />
+</TouchableOpacity>
+{!item.is_parent ? (
+  <TouchableOpacity style={styles.deleteIconBtn} onPress={() => handleDelete(item)} activeOpacity={0.75}>
+    <DeleteIcon />
+  </TouchableOpacity>
         ) : (
           <View style={styles.deleteIconPlaceholder} />
         )}
@@ -653,29 +912,29 @@ export default function OutletsScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Text style={styles.headerTitle}>Outlets</Text>
-         <View style={styles.headerMetaRow}>
-  {loading ? (
-    <Text style={styles.headerSub}>Loading…</Text>
-  ) : planInfo ? (
-    <>
-      <Text style={styles.headerSub}>
-        {outlets.length} of {planInfo.outlets_allowed} outlets registered
-      </Text>
-      {outlets.length < planInfo.outlets_allowed && (
-        <>
-          <View style={styles.metaDot} />
-          <Text style={styles.limitText}>
-            {planInfo.outlets_allowed - outlets.length} left
-          </Text>
-        </>
-      )}
-    </>
-  ) : (
-    <Text style={styles.headerSub}>
-      {`${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
-    </Text>
-  )}
-</View>
+          <View style={styles.headerMetaRow}>
+            {loading ? (
+              <Text style={styles.headerSub}>Loading…</Text>
+            ) : planInfo ? (
+              <>
+                <Text style={styles.headerSub}>
+                  {outlets.length} of {planInfo.outlets_allowed} outlets registered
+                </Text>
+                {outlets.length < planInfo.outlets_allowed && (
+                  <>
+                    <View style={styles.metaDot} />
+                    <Text style={styles.limitText}>
+                      {planInfo.outlets_allowed - outlets.length} left
+                    </Text>
+                  </>
+                )}
+              </>
+            ) : (
+              <Text style={styles.headerSub}>
+                {`${totalOutlets} outlet${totalOutlets !== 1 ? "s" : ""} registered`}
+              </Text>
+            )}
+          </View>
         </View>
 
         <TouchableOpacity
@@ -702,8 +961,8 @@ export default function OutletsScreen() {
           <Text style={styles.emptyTitle}>No outlets yet</Text>
           <Text style={styles.centerText}>Tap "Add Outlet" to onboard your first outlet.</Text>
         </View>
-      ) : isWide ? (
-        /* ── Wide / Web / Tablet → Table layout (untouched) ── */
+      ) : isDesktop ? (
+        /* ── Desktop → Table layout (unchanged) ── */
         <View style={styles.tableContainer}>
           {renderTableHead()}
           <ScrollView
@@ -714,8 +973,27 @@ export default function OutletsScreen() {
             {sorted.map((item: any, idx: number) => renderRow(item, idx))}
           </ScrollView>
         </View>
+      ) : isTablet ? (
+        /* ── Tablet → 2-column card grid ── */
+        <ScrollView
+          style={styles.cardScroll}
+          contentContainerStyle={styles.tabletGridContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {sorted.map((item: any) => (
+            <TabletOutletCard
+              key={item.client_id}
+              item={item}
+              togglingId={togglingId}
+              onInfo={() => openInfo(item)}
+              onEdit={() => handleEdit(item)}
+              onDelete={() => handleDelete(item)}
+              onToggle={() => toggleStatusFromList(item)}
+            />
+          ))}
+        </ScrollView>
       ) : (
-        /* ── Mobile → Card layout ── */
+        /* ── Mobile → Card list (unchanged) ── */
         <ScrollView
           style={styles.cardScroll}
           contentContainerStyle={styles.cardScrollContent}
@@ -775,11 +1053,18 @@ const styles = StyleSheet.create({
   emptyIcon:  { fontSize: 48, marginBottom: 4 },
   emptyTitle: { fontSize: 17, fontWeight: "700", color: "#0F172A" },
 
-  /* ── Mobile card scroll ── */
+  /* ── Scroll containers ── */
   cardScroll: { flex: 1 },
   cardScrollContent: { padding: 14, paddingBottom: 24 },
+  tabletGridContent: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+    padding: 16,
+    paddingBottom: 32,
+  },
 
-  /* ── Table Container (web/tablet) ── */
+  /* ── Table Container (desktop only) ── */
   tableContainer: {
     flex: 1, overflow: "hidden", backgroundColor: "#FFFFFF",
     margin: 16, borderRadius: 16, borderWidth: 1, borderColor: "#DDE3EE",

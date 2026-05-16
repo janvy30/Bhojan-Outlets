@@ -101,9 +101,9 @@ export default function FileUpload({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
-    flex: 1,
-  },
+  marginBottom: 16,
+  width: "100%",
+},
 
   label: {
     marginBottom: 6,
