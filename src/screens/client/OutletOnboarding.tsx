@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef  } from "react";
 import {
   View,
   Text,
-  Alert,
   ScrollView,
   Pressable,
   Switch,
@@ -69,6 +68,7 @@ const emptyForm = () => ({
   // ── Outlet Configuration ─────────────────────────────────────────────────
   number_of_outlets:        "",
   max_outlets_allowed:      "",
+  is_main_business_outlet: false,
   outlet_type:              [],
   seating_type: [],
   seating_enabled:          "",
@@ -247,7 +247,6 @@ export default function OutletOnboarding({ navigation, route }: any) {
   const [submitting,     setSubmitting]     = useState(false);
   const [isActive,       setIsActive]       = useState<boolean>(true);
   const [togglingStatus, setTogglingStatus] = useState(false);
-  const [planInfo,       setPlanInfo]       = useState<{ outlets_allowed: number } | null>(null);
 
   // ── Tracks the name that was loaded from DB — used to skip dup-check when
   //    the admin saves without changing the restaurant name ──────────────────
@@ -275,7 +274,7 @@ export default function OutletOnboarding({ navigation, route }: any) {
         });
         if (res.data?.success && res.data?.data) {
           const allowed = res.data.data.outlets_allowed;
-          setPlanInfo({ outlets_allowed: allowed });
+          
           // Only pre-fill in create mode; edit mode gets it from fetchDetails
           setForm((prev) => ({
   ...prev,
@@ -333,6 +332,9 @@ export default function OutletOnboarding({ navigation, route }: any) {
 max_outlets_allowed:
   d.max_outlets_allowed?.toString() ||
   client?.max_outlets_allowed?.toString() || "",
+
+  is_main_business_outlet:
+  d.is_main_business_outlet === true,
 
 outlet_type: Array.isArray(d.outlet_type)
   ? d.outlet_type
@@ -516,11 +518,14 @@ const checkEmailOnBlur = async () => {
     if (!client?.client_id || !isEdit) return;
 
     // Prevent toggling the main/parent branch
-    if (client?.is_parent) {
+    if (
+      client?.entity_type === "BUSINESS" &&
+      client?.is_main_business_outlet === true
+    ) {
       showPopup({
         icon: "",
         title: "Not Allowed",
-        message: "The main branch cannot be deactivated.",
+        message: "The primary business outlet cannot be deactivated.",
         buttons: [{ text: "OK", style: "default" }],
       });
       return;
@@ -943,9 +948,11 @@ return (
       </Text>
 
       {/* Right side: Main Branch badge or empty spacer for balance */}
-      {viewOnly && client?.is_parent ? (
-        <View style={styles.mainBranchBadge}>
-          <Text style={styles.mainBranchBadgeText}>Main Branch</Text>
+      {viewOnly &&
+      client?.entity_type === "BUSINESS" &&
+      client?.is_main_business_outlet === true ? (
+          <View style={styles.mainBranchBadge}>
+          <Text style={styles.mainBranchBadgeText}>Primary Outlet</Text>
         </View>
       ) : (
         <View style={{ width: 36 }} />
@@ -970,8 +977,9 @@ return (
               </Text>
             </View>
             <View style={styles.toggleRight}>
-              {client?.is_parent ? (
-                <Text style={styles.toggleLocked}>Main branch (always active)</Text>
+              {client?.entity_type === "BUSINESS" &&
+               client?.is_main_business_outlet === true ? (
+                <Text style={styles.toggleLocked}>Primary outlet (always active)</Text>
               ) : togglingStatus ? (
                 <ActivityIndicator size="small" color="#4F46E5" />
               ) : (
@@ -1215,7 +1223,15 @@ return (
               label="Seating Enabled"
               options={["Yes", "No"]}
               value={form.seating_enabled}
-              onChange={(v: string) => updateField("seating_enabled", v)}
+              onChange={(v: string) => {
+                updateField("seating_enabled", v);
+
+                if (v === "No") {
+                  updateField("table_management_enabled", "No");
+                  updateField("number_of_tables", "");
+                  updateField("seating_type", []);
+                }
+              }}
               error={errors.seating_enabled}
               disabled={
                 viewOnly ||
@@ -1507,39 +1523,6 @@ const styles = StyleSheet.create({
   },
 
   /* ── Page Header ── */
-  pageHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 20,
-    gap: 12,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  pageHeaderBadge: {
-    backgroundColor: "#4F46E5",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    alignSelf: "flex-start",
-    marginTop: 2,
-  },
-  pageHeaderBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-  pageHeaderBadgeInfo: {
-    backgroundColor: "#0EA5E9",
-  },
   mainBranchBadge: {
     backgroundColor: "#EEF2FF",
     borderRadius: 6,
@@ -1555,44 +1538,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.2,
   },
-  backRow: {
-    marginBottom: 10,
-  },
-  backBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: "#F1F5F9",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  backBtnArrow: {
-    fontSize: 16,
-    color: "#4F46E5",
-    lineHeight: 18,
-  },
-  backBtnText: {
-    fontSize: 13,
-    color: "#4F46E5",
-    fontWeight: "700",
-  },
-  pageTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.3,
-  },
-  pageSubtitle: {
-    fontSize: 12,
-    color: "#94A3B8",
-    marginTop: 3,
-    fontWeight: "500",
-  },
-
   /* ── Section Heading ── */
   sectionHeadingRow: {
     flexDirection: "row",

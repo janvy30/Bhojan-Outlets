@@ -14,6 +14,23 @@ export default function OutletConfigBlock({ mode }: any) {
   return (
     <View>
  
+    <Checkbox
+      label="Main Business is also an Outlet"
+      options={["Yes"]}
+      value={
+        form.is_main_business_outlet ? ["Yes"] : []
+      }
+      onChange={(val: string[]) => {
+        updateField(
+          "is_main_business_outlet",
+          val.includes("Yes")
+        );
+      }}
+      disabled={mode === "view"}
+    />
+
+    <View style={{ height: 16 }} />
+
       {/* ===== GRID 1 ===== */}
       <FormGrid columns={3}>
  

@@ -70,6 +70,7 @@ export const OnboardingProvider = ({ children }: any) => {
 
     // ===== OUTLET =====
     max_outlets_allowed: "",
+    is_main_business_outlet: false,
     outlet_type: [],
     seating_type: [],
     seating_enabled: "",
@@ -154,6 +155,13 @@ export const OnboardingProvider = ({ children }: any) => {
 
     console.log("UPDATE FIELD:", key, value);
     let updatedValue = value;
+
+    if (key === "is_main_business_outlet") {
+      updatedValue =
+        value === true ||
+        value === "true" ||
+        value === "Yes";
+    }
 
     const yesNoKeys = [
       "agreement_accepted",

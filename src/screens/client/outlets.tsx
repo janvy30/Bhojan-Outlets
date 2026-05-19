@@ -83,6 +83,11 @@ const COL_ACTIONS = 110;
 const TABLET_MIN   = 768;
 const DESKTOP_MIN  = 1280;
 
+
+const isMainBusinessOutlet = (item: any) =>
+  item.entity_type === "BUSINESS" &&
+  item.is_main_business_outlet === true;
+
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ isActive }: { isActive: boolean }) {
@@ -220,8 +225,8 @@ function OutletCard({
           <Text style={cardStyles.brandName} numberOfLines={1}>
             {item.restaurant_brand_name || "—"}
           </Text>
-          {item.is_parent && (
-            <View style={cardStyles.mainBadge}>
+          {isMainBusinessOutlet(item) && (
+              <View style={cardStyles.mainBadge}>
               <Text style={cardStyles.mainBadgeText}>Main</Text>
             </View>
           )}
@@ -272,7 +277,7 @@ function OutletCard({
               trackColor={{ false: "#E5E7EB", true: "#818CF8" }}
               thumbColor={item.is_active ? "#4F46E5" : "#94A3B8"}
               ios_backgroundColor="#E5E7EB"
-              disabled={item.is_parent}
+              disabled={isMainBusinessOutlet(item)}
             />
           )}
           <Text style={cardStyles.toggleLabel}>
@@ -649,7 +654,15 @@ export default function OutletsScreen() {
   const isLimitReached =
     planInfo?.is_limit_reached === true ||
     (planInfo !== null &&
-      outlets.filter((o: any) => !o.is_parent).length >= planInfo.outlets_allowed);
+      outlets.filter(
+        (o: any) =>
+          o.entity_type === "OUTLET" ||
+          (
+            o.entity_type === "BUSINESS" &&
+            o.is_main_business_outlet === true
+          )
+      ).length
+      >= planInfo.outlets_allowed);
 
   const handleSort = (key: ColumnKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -665,7 +678,7 @@ export default function OutletsScreen() {
 
   // ── Toggle Active / Inactive ───────────────────────────────────────────────
   const toggleStatusFromList = (item: any) => {
-    if (item.is_parent) {
+    if (isMainBusinessOutlet(item)) {
       showPopup({
         icon: "🔒", title: "Not Allowed",
         message: "The main branch outlet cannot be deactivated.",

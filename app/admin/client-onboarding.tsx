@@ -310,6 +310,14 @@ function OnboardingScreen({ navigation, route }: any) {
           : "No";
       }
 
+      if (key === "is_main_business_outlet") {
+        return (
+          value === true ||
+          String(value).toLowerCase() === "true" ||
+          String(value).toLowerCase() === "yes"
+        );
+      }
+
       if (key === "billing_cycle") {
         const normalized = String(value || "").trim().toLowerCase();
         if (!normalized) return "";
@@ -483,6 +491,7 @@ function OnboardingScreen({ navigation, route }: any) {
         longitude: form.google_longitude,
         time_zone: form.time_zone,
         max_outlets_allowed: form.max_outlets_allowed,
+        is_main_business_outlet: form.is_main_business_outlet,
         outlet_type: form.outlet_type,
         seating_type: form.seating_type,
         seating_enabled: form.seating_enabled,
